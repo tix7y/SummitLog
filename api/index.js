@@ -14,6 +14,69 @@ async function db(path,method='GET',body,prefer='return=representation'){
  const r=await fetch(process.env.SUPABASE_URL+'/rest/v1/'+path,{method,headers:{apikey:process.env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+process.env.SUPABASE_SERVICE_ROLE_KEY,'Content-Type':'application/json',Prefer:prefer},body:body===undefined?undefined:JSON.stringify(body)});
  if(!r.ok)throw Error('database');const t=await r.text();return t?JSON.parse(t):null;
 }
+
+const widgetCooldown=new Map();
+const escXml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+function progressState(state){
+ const routes=Array.isArray(state?.routes)?state.routes:[];
+ const route=routes[0]||{name:'Мой маршрут',levels:[{name:'Основа',steps:[]},{name:'Практика',steps:[]},{name:'Результат',steps:[] }],days:[]};
+ const levels=(route.levels||[]).slice(0,3);
+ while(levels.length<3)levels.push({name:['Основа','Практика','Результат'][levels.length],steps:[]});
+ const done=levels.reduce((n,l)=>n+(l.steps||[]).filter(s=>s.done).length,0);
+ const total=levels.reduce((n,l)=>n+(l.steps||[]).length,0);
+ const complete=levels.filter(l=>(l.steps||[]).length>0&&(l.steps||[]).every(s=>s.done)).length;
+ const days=[...new Set(route.days||[])].sort().reverse();
+ let streak=0;const d=new Date();d.setHours(12,0,0,0);
+ const fmt=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
+ if(!days.includes(fmt(d)))d.setDate(d.getDate()-1);
+ while(days.includes(fmt(d))){streak++;d.setDate(d.getDate()-1)}
+ const current=levels.find(l=>(l.steps||[]).some(s=>!s.done))||levels[2];
+ return {route,levels,done,total,pct:total?Math.round(done/total*100):0,complete,streak,days,current};
+}
+function widgetSvg(state,kind){
+ const p=progressState(state),title=escXml(p.route.name||'Мой маршрут');
+ const bg='#f4f4f1',ink='#151515',muted='#777';
+ let body='';
+ if(kind==='streak'){
+  const bars=Array.from({length:14},(_,i)=>{const day=new Date();day.setDate(day.getDate()-(13-i));const key=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');return p.days.includes(key)?1:0});
+  body=`<text x="72" y="420" font-size="34" fill="${muted}">АКТИВНОСТЬ · 14 ДНЕЙ</text><path d="M72 600 ${bars.map((v,i)=>`L${72+i*70} ${v?500:580}`).join(' ')}" fill="none" stroke="${ink}" stroke-width="8" stroke-linecap="round"/><text x="72" y="760" font-size="120" font-weight="700" fill="${ink}">${p.streak}</text><text x="75" y="820" font-size="36" fill="${muted}">дней подряд</text><text x="72" y="1010" font-size="42" fill="${ink}">${p.pct}% маршрута</text>`;
+ }else if(kind==='height'){
+  const l=p.current,steps=l.steps||[],n=steps.filter(s=>s.done).length;
+  body=`<text x="72" y="430" font-size="34" fill="${muted}">ТЕКУЩАЯ ВЫСОТА</text><text x="72" y="550" font-size="64" font-weight="700" fill="${ink}">${escXml(l.name)}</text><text x="72" y="690" font-size="52" fill="${ink}">${n}/${steps.length} чекпоинтов</text><rect x="72" y="760" width="936" height="18" rx="9" fill="#d8d8d4"/><rect x="72" y="760" width="${936*(steps.length?n/steps.length:0)}" height="18" rx="9" fill="${ink}"/><text x="72" y="930" font-size="38" fill="${muted}">${steps.filter(s=>!s.done).length} шагов осталось</text>`;
+ }else{
+  body=p.levels.map((l,i)=>{const steps=l.steps||[],n=steps.filter(s=>s.done).length,ratio=steps.length?n/steps.length:0,x=72+i*320;return `<rect x="${x}" y="410" width="280" height="420" rx="20" fill="${ratio===1&&steps.length?'#222':'#e2e2de'}"/><path d="M${x+30} 760 L${x+140} ${620-90*ratio} L${x+250} 760" fill="none" stroke="${ratio>0?'#fff':'#888'}" stroke-width="8"/><text x="${x+24}" y="890" font-size="28" fill="${ink}">${escXml(l.name).slice(0,14)}</text><text x="${x+24}" y="940" font-size="30" font-weight="700" fill="${ink}">${n}/${steps.length}</text>`}).join('')+`<text x="72" y="1080" font-size="72" font-weight="700" fill="${ink}">${p.pct}%</text><text x="390" y="1080" font-size="38" fill="${muted}">Высоты ${p.complete}/3</text>`;
+ }
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="${bg}"/><text x="72" y="120" font-family="Arial,sans-serif" font-size="44" font-weight="700" fill="${ink}">SUMMITLOG</text><text x="72" y="250" font-family="Arial,sans-serif" font-size="58" font-weight="700" fill="${ink}">${title.slice(0,25)}</text><text x="72" y="320" font-family="Arial,sans-serif" font-size="30" fill="${muted}">${kind==='streak'?'СТРИК ДНЯ':kind==='height'?'ИТОГ ВЫСОТЫ':'ТРИПТИХ МАРШРУТА'}</text><g font-family="Arial,sans-serif">${body}</g><text x="72" y="1260" font-family="Arial,sans-serif" font-size="26" fill="${muted}">МОЙ МАРШРУТ · SUMMITLOG</text></svg>`;
+}
+async function sendWidgetPhoto(method,fields,svg){
+ const sharp=(await import('sharp')).default;
+ const png=await sharp(Buffer.from(svg)).png().toBuffer();
+ const form=new FormData();
+ for(const [k,v] of Object.entries(fields))form.append(k,typeof v==='string'?v:JSON.stringify(v));
+ form.append('photo',new Blob([png],{type:'image/png'}),'summitlog-widget.png');
+ const r=await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/'+method,{method:'POST',body:form});
+ const j=await r.json();if(!j.ok)throw Error(j.description||'telegram photo error');return j.result;
+}
+async function profileState(telegramId){
+ const rows=await db('summit_profiles?telegram_id=eq.'+encodeURIComponent(String(telegramId)));
+ return rows[0]?.state||{routes:[],focus:null};
+}
+function widgetKeyboard(kind){
+ const label=(k,t)=>({text:(kind===k?'• ':'')+t,callback_data:'w:'+k});
+ return {inline_keyboard:[
+  [label('triptych','Триптих'),label('streak','Стрик дня')],
+  [label('height','Итог высоты')],
+  [{text:'↻ Обновить',callback_data:'w:refresh:'+kind}]
+ ]};
+}
+async function showWidget(chatId,userId,kind,messageId){
+ const state=await profileState(userId),svg=widgetSvg(state,kind);
+ const p=progressState(state);
+ const caption=`<b>SummitLog · ${kind==='streak'?'Стрик дня':kind==='height'?'Итог высоты':'Триптих'}</b>\\n${p.pct}% маршрута · высоты ${p.complete}/3 · стрик ${p.streak} дн.\\n\\nВыбирай формат кнопками — приложение открывать не нужно.`;
+ if(messageId)return sendWidgetPhoto('editMessageMedia',{chat_id:chatId,message_id:messageId,media:{type:'photo',media:'attach://photo',caption,parse_mode:'HTML'},reply_markup:widgetKeyboard(kind)},svg);
+ return sendWidgetPhoto('sendPhoto',{chat_id:chatId,caption,parse_mode:'HTML',reply_markup:widgetKeyboard(kind)},svg);
+}
+
 async function bot(method,body){
  const r=await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const j=await r.json();if(!j.ok)throw Error('telegram');return j.result;
@@ -32,12 +95,34 @@ export default async function handler(req,res){
  '/help':'<b>Как пользоваться SummitLog</b>\n\n1. <b>Выбери цель.</b> Создай маршрут к своему результату.\n\n2. <b>Разбей маршрут на высоты:</b> Основа → Практика → Результат.\n\n3. <b>Отмечай чекпоинты и фокус дня.</b> Следи за стриками и прогрессом в виджетах.',
  '/widgets':'<b>Виджеты SummitLog</b>\n\nМонохромные виджеты-триптихи объединяют три карточки в одну композицию и визуально отражают прогресс.\n\nОблачная синхронизация и оплата через Telegram Stars пока в разработке.'
  };
- if(Object.hasOwn(texts,cmd)){
+ if(cmd==='/widgets'){
+  const last=widgetCooldown.get(String(m.from.id))||0;
+  if(Date.now()-last<10000){await bot('sendMessage',{chat_id:m.chat.id,text:'Подожди несколько секунд перед обновлением карточки.'});}
+  else{widgetCooldown.set(String(m.from.id),Date.now());await showWidget(m.chat.id,m.from.id,'triptych');}
+ }else if(Object.hasOwn(texts,cmd)){
  const body={chat_id:m.chat.id,text:texts[cmd],parse_mode:'HTML'};
  if(cmd==='/start'&&m.chat.type==='private')body.reply_markup={inline_keyboard:[[{text:'Открыть SummitLog',web_app:{url}}]]};
  await bot('sendMessage',body);
  }
  }
+
+ if(b.callback_query){
+  const q=b.callback_query, data=String(q.data||'');
+  if(data.startsWith('w:')){
+   const parts=data.split(':'),kind=['triptych','streak','height'].includes(parts[1])?parts[1]:(parts[2]||'triptych');
+   const last=widgetCooldown.get(String(q.from.id))||0;
+   try{
+    if(Date.now()-last<10000&&parts[1]==='refresh')await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Обновлять можно раз в 10 секунд.'});
+    else{
+     widgetCooldown.set(String(q.from.id),Date.now());
+     await bot('answerCallbackQuery',{callback_query_id:q.id});
+     await showWidget(q.message.chat.id,q.from.id,kind,q.message.message_id);
+    }
+   }catch{try{await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Не удалось обновить карточку.',show_alert:true})}catch{}}
+  }else await bot('answerCallbackQuery',{callback_query_id:q.id});
+  return res.status(200).json({ok:true});
+ }
+
  if(b.pre_checkout_query){
  const q=b.pre_checkout_query;let o=null;
  if(/^sl:[0-9a-f-]{36}$/.test(q.invoice_payload))o=(await db('summit_orders?id=eq.'+q.invoice_payload.slice(3)))[0];
