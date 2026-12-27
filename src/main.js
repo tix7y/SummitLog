@@ -144,8 +144,13 @@ function homeScreen(data) {
   const active = data.activeRoute;
   const focused = data.focusedStep;
   const timer = timerData();
-  const total = data.steps.length;
-  const done = data.completed.length;
+  const total = allSteps(active).length;
+  const done = allSteps(active).filter(step => step.done).length;
+  const weekNow = data.heatmap.slice(-7).filter(day => day.active).length;
+  const weekBefore = data.heatmap.slice(0, 7).filter(day => day.active).length;
+  const weekDelta = weekNow - weekBefore;
+  const weekClass = weekDelta > 0 ? 'up' : weekDelta < 0 ? 'down' : 'flat';
+  const weekLabel = weekDelta > 0 ? '↗ +' + weekDelta + ' дн.' : weekDelta < 0 ? '↘ ' + weekDelta + ' дн.' : '→ 0';
   const next = focused || data.pending[0];
   return `
     <section class="intro">
@@ -154,16 +159,17 @@ function homeScreen(data) {
       <p class="subtle">Маленькие действия. Измеримый прогресс.</p>
     </section>
     <section class="progress-card">
-      <div class="card-top"><span>ОБЩИЙ ПРОГРЕСС</span><span>${String(done).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span></div>
-      <canvas id="home-wave" class="wave" aria-label="Волна прогресса"></canvas>
-      <div class="progress-bottom"><strong>${active ? progress(active) : 0}<small>%</small></strong><span>${active ? esc(active.name) : 'Создай первый маршрут'}</span></div>
+      <div class="card-top"><span>ЧЕКПОИНТЫ · ${String(done).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span><span>НАКОПЛЕНО</span></div>
+      <div class="progress-bottom"><strong>${active ? progress(active) : 0}<small>%</small></strong><span>${active ? esc(active.name) : 'Создай первый маршрут'}</span><span class="period-badge ${weekClass}">${weekLabel}<small>за 7 дней</small></span></div>
+      <div class="activity-bars">${data.heatmap.slice(-7).map(day => '<div class="activity-day"><i class="'+(day.active?'rise':'fall')+'" title="'+(day.active?'Была активность':'День без активности')+'"></i><small>'+new Date(day.day+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'}).replace('.','')+'</small></div>').join('')}</div>
+      <div class="daily-changes">${data.heatmap.slice(-3).map(day => '<span class="daily-change '+(day.active?'up':'down')+'">'+(day.active?'↑ активность':'↓ пропуск')+' ('+new Date(day.day+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'}).replace('.','')+')</span>').join('')}</div>
     </section>
     <div class="metric-grid">
-      <div class="metric"><span>ТЕМП</span><strong>${data.pace}</strong><small>чекпоинта / день</small></div>
-      <div class="metric"><span>СТРИК</span><strong>${data.streak}<small>дн.</small></strong><small>текущая серия</small></div>
-      <div class="metric"><span>ДО ВЫСОТЫ</span><strong>${data.remainingToHeight}</strong><small>чекпоинтов</small></div>
+      <div class="metric"><span>ТЕМП</span><strong>${data.pace}</strong><small>в день</small></div>
+      <div class="metric"><span>СТРИК</span><strong>${data.streak}<small>дн.</small></strong><small>подряд</small></div>
+      <div class="metric"><span>ДО ВЫСОТЫ</span><strong>${data.remainingToHeight}</strong><small>осталось</small></div>
     </div>
-    ${trendCard(data)}
+
     <section class="section-block">
       <div class="section-heading"><div><div class="eyebrow">14 ДНЕЙ</div><h2>Ритм активности</h2></div><span class="muted-label">ТЕПЛОКАРТА</span></div>
       <div class="heatmap">${data.heatmap.map(day => `<div class="heat-cell ${day.active ? 'on' : ''}" title="${day.day}"></div>`).join('')}</div>
@@ -490,7 +496,7 @@ function onDataChange() {
 window.addEventListener('summit:data-changed', onDataChange);
 window.addEventListener('summit:cloud-ready', () => { render(); notify('Облачная синхронизация подключена'); });
 window.addEventListener('summit:sync-conflict', () => notify('Конфликт синхронизации. Локальная копия сохранена.'));
-window.addEventListener('summit:sync-error', () => notify('Нет связи с облаком. Данные сохранены на устройстве.'));
+window.addEventListener('summit:sync-error', () => { const s=document.querySelector('.sync-state'); if(s) s.title='Ошибка синхронизации. Данные сохранены локально.'; });
 window.addEventListener('summit:offline', () => notify('Офлайн-режим: данные сохраняются локально.'));
 window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); clearInterval(timerInterval); });
 
