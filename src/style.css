@@ -388,3 +388,20 @@ html.theme-dark .backup-import{background:#222;color:#f3f3f1;border-color:#444}
 .route-footer-actions .danger-button,.route-quick-actions .danger-button{color:#DC2626!important}
 
 .backup-import{width:100%;box-sizing:border-box;text-align:center;display:flex;align-items:center;justify-content:center;min-height:46px;padding:12px 16px}.backup-import span{display:block;width:100%;text-align:center}.backup-actions .primary-button{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center}
+
+
+.peak-stage{height:248px;position:relative;margin:0 -24px 18px;overflow:hidden;background:linear-gradient(180deg,#080b12,#111923);border-top:1px solid #252c35;border-bottom:1px solid #252c35}
+.peak-scene{position:absolute;inset:0;overflow:hidden}
+.peak-scene canvas,.peak-fallback{display:block;width:100%;height:100%}
+.peak-fallback svg{width:100%;height:100%;display:block}
+.peak-stage:before,.peak-stage:after{content:"";position:absolute;left:0;right:0;height:48px;z-index:1;pointer-events:none}
+.peak-stage:before{top:0;background:linear-gradient(#0b0b0c,transparent)}
+.peak-stage:after{bottom:0;background:linear-gradient(transparent,#0b0b0c)}
+.peak-overlay{position:absolute;z-index:2;left:24px;right:24px;bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:10px 'DM Mono',monospace;letter-spacing:1.3px;color:#c4cbd1}
+.peak-overlay button{border:1px solid #707b85;background:#111923bb;color:#e7e9e9;padding:8px 11px;font-size:10px;letter-spacing:.2px;backdrop-filter:blur(8px)}
+@media(prefers-reduced-motion:reduce){.peak-stage{scroll-behavior:auto}}
+
+
+.peak-pack-visual{background:radial-gradient(ellipse at 68% 35%,#3a4650 0,#151d27 38%,#090d13 100%);position:relative;overflow:hidden}
+.peak-pack-art{position:absolute;inset:30px 0 20px;display:grid;place-items:center;color:#aebbc5;font-size:130px;text-shadow:0 0 35px #f5b97166;transform:scaleX(1.25)}
+.peak-preview-stage{height:340px;margin:18px -8px;background:#080b12;overflow:hidden;border:1px solid #2a333d}

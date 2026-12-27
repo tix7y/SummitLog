@@ -29,3 +29,16 @@ begin
 end $$;
 revoke all on function public.summit_pay(uuid,bigint,integer,text) from public,anon,authenticated;
 grant execute on function public.summit_pay(uuid,bigint,integer,text) to service_role;
+-- Additive daily reminder settings. Existing route data remains in summit_profiles.state
+-- to preserve compatibility with deployed SummitLog clients.
+create table if not exists public.summit_reminders (
+ telegram_id bigint primary key,
+ timezone_offset integer not null default 0 check(timezone_offset between -720 and 840),
+ reminder_time text not null default '20:00' check(reminder_time ~ '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$'),
+ reminders_enabled boolean not null default true,
+ last_sent_date date,
+ updated_at timestamptz not null default now()
+);
+alter table public.summit_reminders enable row level security;
+revoke all on public.summit_reminders from anon, authenticated;
+grant all on public.summit_reminders to service_role;

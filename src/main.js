@@ -3,6 +3,8 @@ import { createStore, allSteps, progress, selectDashboard, formatDuration, strea
 import { setupTelegram } from './core/telegram.js';
 import { mountWave } from './core/wave.js';
 import { renderProgressCard, exportPng } from './core/export.js';
+import { checkpointFeedback, timerFeedback, tabFeedback, routeCompleteFeedback, startAmbientWind } from './core/feedback.js';
+import { mountPeakScene } from './core/peak.js';
 
 const telegram = setupTelegram();
 const tg = telegram.tg;
@@ -25,6 +27,10 @@ let modal = '';
 let cardState = 'idle';
 let cardRouteId = null;
 let waveCleanup = null;
+let peakCleanup = null;
+let peakPreviewCleanup = null;
+let windCleanup = null;
+let audioUnlocked = false;
 let toastTimer;
 let notice = '';
 let preset = 25;
@@ -60,6 +66,7 @@ function notify(message) {
   toastTimer = setTimeout(() => node.classList.remove('show'), 2600);
 }
 function setPage(next, id = null) {
+  if (page !== next) tabFeedback();
   if (waveCleanup) { waveCleanup(); waveCleanup = null; }
   page = next;
   selectedRoute = id;
@@ -74,6 +81,8 @@ function setPage(next, id = null) {
   } else telegram.hideMain();
 }
 function render() {
+  if (peakCleanup) { peakCleanup(); peakCleanup = null; }
+  if (peakPreviewCleanup) { peakPreviewCleanup(); peakPreviewCleanup = null; }
   document.documentElement.classList.toggle('theme-dark', store.state.theme === 'dark');
   const data = dashboard();
   const currentRoute = route();
@@ -97,7 +106,21 @@ function render() {
     <div id="toast" role="status" aria-live="polite"></div>
     ${modal}
   `;
+  const preview = document.querySelector('#peak-preview');
+  if (preview) peakPreviewCleanup = mountPeakScene(preview, { progress: 100, checkpoints: [{id:'a',completed:true},{id:'b',completed:true},{id:'c',completed:true}], streak: 7, mode: 'preview', quality: 'lite', routeName: '05 · 3D PEAK' });
   if (page === 'home') {
+    const peak = document.querySelector('#peak-scene');
+    if (peak) {
+      const active = data.activeRoute;
+      peakCleanup = mountPeakScene(peak, {
+        progress: active ? progress(active) : 0,
+        checkpoints: allSteps(active).map(step => ({ id: step.id, completed: !!step.done })),
+        streak: data.streak,
+        mode: timerData()?.running ? 'focus' : 'ambient',
+        quality: 'full',
+        routeName: active?.name || 'Мой маршрут'
+      });
+    }
     const canvas = document.querySelector('#home-wave');
     if (canvas) waveCleanup = mountWave(canvas, data.activeRoute ? progress(data.activeRoute) : 0, !!data.focusedStep);
   }
@@ -163,6 +186,10 @@ function homeScreen(data) {
       <div class="eyebrow">ТВОЯ СИСТЕМА ДВИЖЕНИЯ</div>
       <h1>Двигайся.<br><span>Фиксируй высоту.</span></h1>
       <p class="subtle">Маленькие действия. Измеримый прогресс.</p>
+    </section>
+    <section class="peak-stage">
+      <div id="peak-scene" class="peak-scene" aria-label="Ночное восхождение"></div>
+      <div class="peak-overlay"><span>05 · 3D PEAK</span><button type="button" data-act="share-peak">Поделиться вершиной ↗</button></div>
     </section>
     <section class="progress-card">
       <div class="card-top"><span>ЧЕКПОИНТЫ · ${String(done).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span><span>НАКОПЛЕНО</span></div>
@@ -273,6 +300,7 @@ function packsScreen() {
     ${pack('02','GRID','Пак шаблонов маршрутов','Готовые структуры: спорт, учёба, финансы и запуск проекта.','', 'grid_pack','<div class="mini-grid"><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('03','GRAPH','Расширенная аналитика','Графики прогресса и экспорт истории в PNG / CSV.','', 'graph_pack','<div class="mini-chart"><i></i><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('04','DARK','Ночная тема','Тёмное оформление всех экранов SummitLog.','', 'dark_pack','<div class="mini-card dark"></div><div class="mini-chart"><i></i><i></i><i></i></div>',true)}
+    <article class="pack-card"><div class="pack-visual peak-pack-visual"><span class="pack-number">05</span><div class="peak-pack-art">▲</div><b>3D PEAK</b></div><div class="eyebrow">ПАК / 3D PEAK</div><h2>Ночное восхождение</h2><p>Процедурная горная сцена, маяк на вершине и атмосферный режим фокуса.</p><div class="pack-bottom"><strong>${unlocked.includes('peak_3d')?'ОТКРЫТ':'50 ★'}</strong>${unlocked.includes('peak_3d')?'<span class="pack-active">Активно</span>':btn('Купить','buy','peak_3d','quiet-button')} ${btn('Посмотреть сцену','preview-peak','','quiet-button')}</div></article>
   `;
 }
 function showModal(html) {
@@ -327,7 +355,9 @@ function startFocus() {
   delete timer.startedAt;
   store.state.focusTimer = timer;
   store.save();
+  timerFeedback();
   updateTimerDisplay();
+  if (page === 'home') render();
   notify('Фокус-сессия началась');
 }
 function pauseFocus() {
@@ -361,7 +391,8 @@ function finishFocus(completed = false) {
   const timer = timerData();
   if (!timer) return;
   const elapsed = Math.max(0, Math.round((timer.durationMs - timerRemaining(timer)) / 1000));
-  if (completed && timer.sound !== false) playFocusSound();
+  if (completed) routeCompleteFeedback(timer.sound !== false);
+  else if (timer.sound !== false) playFocusSound();
   pauseFocus();
   store.logFocus(elapsed, timer.stepId);
   store.state.focusTimer = null;
@@ -390,7 +421,10 @@ function timerTick() {
   // Remaining time is derived from targetEndTime; interval throttling cannot make the timer drift.
 }
 timerInterval = setInterval(timerTick, 500);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) timerTick(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { timerTick(); if (audioUnlocked && !windCleanup) windCleanup = startAmbientWind(dashboard().streak); }
+  else if (windCleanup) { windCleanup(); windCleanup = null; }
+});
 window.addEventListener('pageshow', timerTick);
 
 function toggleStep(id) {
@@ -403,7 +437,7 @@ function toggleStep(id) {
       item.days = [...new Set([...(item.days || []), today()])];
       store.addJournal({ type: 'done', title: step.name, detail: item.name });
       if (store.state.focus === id) store.state.focus = null;
-      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+      checkpointFeedback();
       notify('Чекпоинт закрыт');
     } else {
       const date = step.date;
@@ -495,10 +529,13 @@ app.addEventListener('submit', event => {
 });
 
 app.addEventListener('click', async event => {
+  if (!audioUnlocked) { audioUnlocked = true; windCleanup = startAmbientWind(dashboard().streak); }
   const button = event.target.closest('[data-act]');
   if (!button) return;
   const action = button.dataset.act;
   const id = button.dataset.id;
+  if (action === 'preview-peak') { showModal('<div class="eyebrow">05 / 3D PEAK</div><h2>Ночное восхождение</h2><div id="peak-preview" class="peak-preview-stage"></div><p class="subtle">Облёт вершины · процедурный рельеф · маяк</p>'); return; }
+  if (action === 'share-peak') { const peak=document.querySelector('#peak-scene'); if(!peak?.__summitPeakShare)return notify('Сцена ещё загружается'); try { await peak.__summitPeakShare(); } catch { notify('Не удалось подготовить постер'); } return; }
   if (action === 'sync-info') return showModal(`
     <div class="eyebrow">ХРАНЕНИЕ ДАННЫХ</div><h2>${store.cloudReady ? 'Облачная синхронизация' : 'Локальная копия'}</h2>
     <p class="subtle">${store.cloudReady ? 'Маршруты синхронизируются с защищённым профилем Telegram.' : 'Данные пока хранятся на этом устройстве. Сохрани резервную копию перед очисткой кэша или переносом на другое устройство.'}</p>
@@ -611,7 +648,7 @@ window.addEventListener('summit:cloud-ready', () => { render(); notify('Обла
 window.addEventListener('summit:sync-conflict', () => notify('Конфликт синхронизации. Локальная копия сохранена.'));
 window.addEventListener('summit:sync-error', () => { const s=document.querySelector('.sync-state'); if(s) s.title='Ошибка синхронизации. Данные сохранены локально.'; });
 window.addEventListener('summit:offline', () => { const status=document.querySelector('.sync-state'); if(status) status.title='Офлайн: данные сохраняются локально'; });
-window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); clearInterval(timerInterval); });
+window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); if (peakCleanup) peakCleanup(); if (peakPreviewCleanup) peakPreviewCleanup(); if (windCleanup) windCleanup(); clearInterval(timerInterval); });
 
 render();
 store.initCloud();

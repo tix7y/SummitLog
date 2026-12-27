@@ -64,6 +64,7 @@ export function createStore(tg) {
   async function initCloud() {
     if (!tg?.initData) return;
     try {
+      await request('timezone', { timezoneOffset: -new Date().getTimezoneOffset() });
       const data = await request('load');
       dirty = localStorage.getItem(key + '-dirty') === '1';
       const oldRevision = Number(localStorage.getItem(key + '-rev') || 0);
