@@ -186,7 +186,7 @@ function homeScreen(data) {
     <section class="section-block hud-block">
       <div class="section-heading"><div><div class="eyebrow">DEEP WORK</div><h2>Focus HUD</h2></div><span class="hud-status">${timer?.running ? 'В ФОКУСЕ' : timer ? 'ПАУЗА' : 'ГОТОВ'}</span></div>
       <div class="hud">
-        <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select"><option value="">Без привязки</option>${store.state.routes.flatMap(r => r.levels.map(level => '<option value="'+(level.steps[0]?.id || '')+'" '+(timer?.stepId === level.steps[0]?.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+'</option>')).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div>
+        <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select"><option value="">Без привязки</option>${store.state.routes.flatMap(r => r.levels.map(level => '<option value="'+(level.steps[0]?.id || '')+'" '+(timer?.stepId === level.steps[0]?.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+'</option>')).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div><div class="timer-progress"><i style="width:${timer ? Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100)) : 0}%"></i></div><div class="timer-face-ghost" hidden>${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div>
         <div class="timer-presets">${[15,25,50].map(value => btn(value + ' мин','preset',value,preset === value && !timer?.running ? 'selected' : '')).join('')}</div>
         <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer && timerRemaining(timer) < timer.durationMs ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Сброс','timer-reset','','quiet-button') : ''}${btn('Звук '+(timer?.sound === false ? 'выкл' : 'вкл'),'timer-sound','','quiet-button')}</div>
         <p class="hud-note">${timer?.running ? 'Сессия идёт. Время автоматически попадёт в журнал.' : 'Длительность автоматически сохранится в журнал.'}</p>
@@ -391,6 +391,17 @@ function focusSelect() {
   const pending = dashboard().pending;
   showModal(`<div class="eyebrow">FOCUS TARGET</div><h2>Выбери чекпоинт</h2>${pending.length ? pending.map(({ route: item, step }) => btn(`<span>${esc(item.name)}</span><strong>${esc(step.name)}</strong>`,'set-focus',step.id,'focus-option')).join('') : '<p class="empty-note">Нет открытых чекпоинтов. Создай маршрут.</p>'}`);
 }
+
+app.addEventListener('change', event => {
+  if (event.target.id === 'focus-route-select') {
+    const stepId = event.target.value || null;
+    if (stepId) store.state.focus = stepId;
+    const timer = timerData();
+    if (timer) timer.stepId = stepId;
+    store.save();
+    render();
+  }
+});
 
 app.addEventListener('submit', event => {
   event.preventDefault();
