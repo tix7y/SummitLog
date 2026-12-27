@@ -95,7 +95,7 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
     const rockTexture=makeRockTexture();
     const terrain=new THREE.Mesh(makeTerrain(quality==='full'?120:72),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,roughnessMap:rockTexture,bumpMap:rockTexture,bumpScale:.12,metalness:.08}));
     terrain.position.y=-1;scene.add(terrain);
-    const trail=createTrail(), trailPts=trail.getPoints(160);
+    const trail=createTrail(), trailPts=trail.getPoints(160).slice(0,Math.max(2,Math.floor(160*clamp(progress,0,100)/100)));
     const trailGeo=new THREE.BufferGeometry().setFromPoints(trailPts);
     const trailLine=new THREE.Line(trailGeo,new THREE.LineDashedMaterial({color:'#f5b971',dashSize:.35,gapSize:.28,transparent:true,opacity:.78}));
     trailLine.computeLineDistances();scene.add(trailLine);
@@ -127,6 +127,8 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
     beam.position.set(0,4,-10);beam.rotation.x=Math.PI/2;beacon.add(beam);
     const headlamp=new THREE.Mesh(new THREE.ConeGeometry(2.8,15,16,1,true),new THREE.MeshBasicMaterial({color:'#c8d9e8',transparent:true,opacity:.035,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     headlamp.position.set(0,3,8);headlamp.rotation.x=-Math.PI/2;headlamp.visible=mode==='focus';scene.add(headlamp);
+    const sunrise=new THREE.Mesh(new THREE.PlaneGeometry(120,28),new THREE.MeshBasicMaterial({color:'#d99b69',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    sunrise.position.set(0,10,-53);scene.add(sunrise);
     let snow=makeSnow(quality==='full'?2200:850);scene.add(snow);
     const stars=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#dce7f1',size:.12,transparent:true,opacity:.75}));
     const starPos=[];for(let i=0;i<180;i++)starPos.push((Math.random()-.5)*120,18+Math.random()*35,-50+Math.random()*90);
@@ -164,6 +166,8 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
       for(let i=0;i<flagPositions.count;i++){const x=flagBase[i*3];flagPositions.setZ(i,flagBase[i*3+2]+Math.sin(t*2.1+x*2.4)*.12*(x+1.2)/2.3);}
       flagPositions.needsUpdate=true;flagGeometry.computeVertexNormals();
       scene.fog.density=.024-p*.013;
+      sunrise.material.opacity=smooth(.78,.98,p)*.13;
+      scene.background.lerpColors(new THREE.Color('#080b12'),new THREE.Color('#20202a'),smooth(.4,1,p));
       sunrise.material.opacity=smooth(.78,.98,p)*.13;
       scene.background.lerpColors(new THREE.Color('#080b12'),new THREE.Color('#20202a'),smooth(.4,1,p));
       renderer.render(scene,camera);
