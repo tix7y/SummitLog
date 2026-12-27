@@ -249,7 +249,7 @@ function routeScreen(item) {
     ${item.levels.map((level,index) => {
       const count = level.steps.filter(step => step.done).length;
       const ratio = level.steps.length ? count / level.steps.length * 100 : 0;
-      return `<section class="height-card"><div class="height-head"><div><span class="eyebrow">HEIGHT 0${index+1}</span><h2>${esc(level.name)}</h2></div><span class="height-percent">${Math.round(ratio)}%</span></div><div class="route-line"><i style="width:${ratio}%"></i></div>
+      return `<section class="height-card"><div class="height-head"><div><span class="eyebrow">ВЫСОТА 0${index+1}</span><h2>${esc(level.name)}</h2></div><span class="height-percent">${Math.round(ratio)}%</span>${btn("Изменить","edit-level",index,"quiet-button")}</div><div class="route-line"><i style="width:${ratio}%"></i></div>
         ${level.steps.map(step => `<div class="checkpoint ${step.done ? 'completed' : ''}"><button class="check-button" data-act="done" data-id="${step.id}" aria-label="${step.done ? 'Отменить выполнение' : 'Завершить чекпоинт'}">${step.done ? '✓' : ''}</button><div class="checkpoint-copy"><strong>${esc(step.name)}</strong><small>${esc(step.difficulty || 'Средняя')}${step.done && step.date ? ' · ' + step.date : ''}</small></div>${!step.done ? btn('Фокус','focus-step',step.id,'checkpoint-focus') : '<span class="done-label">DONE</span>'}</div>`).join('')}
         ${btn('+ Добавить чекпоинт','add-step',index,'add-checkpoint')}
       </section>`;
@@ -426,6 +426,7 @@ app.addEventListener('submit', event => {
     }
     createRoute(name, levels);
   }
+  if (event.target.id === 'level-form') { const form=new FormData(event.target); const item=route(); const index=Number(form.get('level')); if(item?.levels[index]){item.levels[index].name=String(form.get('name')).trim();store.save();modal='';render();notify('Название высоты обновлено');} return; }
   if (event.target.id === 'step-form') {
     const form = new FormData(event.target);
     const item = route();
@@ -483,6 +484,7 @@ app.addEventListener('click', async event => {
   if (action === 'timer-reset') { const t=timerData(); if(t){t.running=false;t.remainingMs=t.durationMs;delete t.startedAt;store.save();render();} return; }
   if (action === 'timer-sound') { const t=timerData()||{durationMs:preset*60000,remainingMs:preset*60000,running:false,stepId:store.state.focus};t.sound=t.sound===false?true:false;store.state.focusTimer=t;store.save();render();return; }
   if (action === 'heat-day') { selectedHeatDay=id; render(); return; }
+  if (action === 'edit-level') { const level=route()?.levels[Number(id)]; if(level) showModal(`<div class="eyebrow">ИЗМЕНИТЬ ВЫСОТУ</div><h2>Название высоты</h2><form id="level-form"><input type="hidden" name="level" value="${Number(id)}"><label>Название<input name="name" maxlength="60" required value="${esc(level.name)}"></label><button class="primary-button full">Сохранить</button></form>`); return; }
   if (action === 'add-step') {
     showModal(`<div class="eyebrow">NEW CHECKPOINT</div><h2>Добавить чекпоинт</h2><form id="step-form"><input type="hidden" name="level" value="${Number(id)}"><label>Название<input name="name" maxlength="70" required placeholder="Следующий шаг"></label><label>Сложность<select name="difficulty"><option>Лёгкая</option><option selected>Средняя</option><option>Сложная</option></select></label><button class="primary-button full">Добавить</button></form>`);
     return;
