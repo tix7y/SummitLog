@@ -260,14 +260,17 @@ function routeScreen(item) {
   `;
 }
 function packsScreen() {
+  const unlocked=store.state.unlockedPacks||['mono'];
+  const pack=(number,code,title,desc,price,sku,preview,free=false)=>`<article class="pack-card"><div class="pack-visual pack-preview ${code.toLowerCase()}"><span class="pack-number">${number}</span><div class="pack-mini">${preview}</div><b>${code}</b></div><div class="eyebrow">НАБОР / ${code}</div><h2>${title}</h2><p>${desc}</p><div class="pack-bottom"><strong>${unlocked.includes(sku)?'ОТКРЫТ':free?'БЕСПЛАТНО':price+' ★'}</strong>${unlocked.includes(sku)?'<span class="pack-active">Активно</span>':btn(free?'Активировать':price+' ★',free?'activate-pack':'buy',sku,'quiet-button')}</div></article>`;
   return `
-    <div class="eyebrow">SUMMITLOG EXTRAS</div><h1 class="page-title">Паки<span class="title-count">✳</span></h1>
-    <p class="subtle">Дополнительные наборы маршрутов и оформления. Покупки доступны через Telegram Stars.</p>
-    <div class="pack-card"><div class="pack-visual">01<span>MONO</span></div><div class="eyebrow">VISUAL SYSTEM</div><h2>Монохромный пак</h2><p>Минималистичные карточки и дополнительные варианты визуализации.</p><div class="pack-bottom"><strong>50 <small>STARS</small></strong>${btn('Открыть','buy','mono_pack','quiet-button')}</div></div>
-    <div class="pack-card"><div class="pack-visual pack-alt">02<span>SEASON</span></div><div class="eyebrow">ROUTE COLLECTION</div><h2>Сезонный маршрут</h2><p>Готовая структура для долгосрочной цели с несколькими этапами.</p><div class="pack-bottom"><strong>100 <small>STARS</small></strong>${btn('Открыть','buy','season_route','quiet-button')}</div></div>
+    <div class="eyebrow">ДОПОЛНИТЕЛЬНЫЕ ВОЗМОЖНОСТИ</div><h1 class="page-title">Паки<span class="title-count">✳</span></h1>
+    <p class="subtle">Наборы оформления, шаблонов и аналитики SummitLog.</p>
+    ${pack('01','MONO','Монохромный пак','Чистые карточки прогресса и спокойная аналитика.',50,'mono_pack','<div class="mini-card"></div><div class="mini-chart"><i></i><i></i><i></i><i></i></div>')}
+    ${pack('02','GRID','Пак шаблонов маршрутов','Готовые структуры: спорт, учёба, финансы и запуск проекта.','', 'grid_pack','<div class="mini-grid"><i></i><i></i><i></i><i></i></div>',true)}
+    ${pack('03','GRAPH','Расширенная аналитика','Графики прогресса и экспорт истории в PNG / CSV.','', 'graph_pack','<div class="mini-chart"><i></i><i></i><i></i><i></i><i></i></div>',true)}
+    ${pack('04','DARK','Ночная тема','Тёмное оформление всех экранов SummitLog.','', 'dark_pack','<div class="mini-card dark"></div><div class="mini-chart"><i></i><i></i><i></i></div>')}
   `;
 }
-
 function showModal(html) {
   modal = `<div class="modal-backdrop" data-act="modal-backdrop"><section class="modal-panel">${html}${btn('Закрыть','close-modal','','modal-close')}</section></div>`;
   render();
@@ -456,6 +459,7 @@ app.addEventListener('click', async event => {
     const [name, levels] = templates[Number(id)];
     document.querySelector('[name="name"]').value = name;
     document.querySelector('[name="levels"]').value = levels.join('\n');
+    document.querySelectorAll('.template-tile').forEach((tile,index)=>tile.classList.toggle('selected',index===Number(id)));
     return;
   }
   if (action === 'done') return toggleStep(id);
@@ -511,6 +515,7 @@ app.addEventListener('click', async event => {
     setPage('routes');
     return notify('Маршрут удалён');
   }
+  if (action === 'activate-pack') { store.state.unlockedPacks ||= ['mono']; if(!store.state.unlockedPacks.includes(id)) store.state.unlockedPacks.push(id); store.save(); render(); notify('Пак активирован'); return; }
   if (action === 'buy') {
     if (!store.cloudReady || !tg?.openInvoice) return notify('Открой приложение через Telegram для покупки');
     try {
