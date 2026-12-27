@@ -137,8 +137,9 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
     resizeObserver=new ResizeObserver(resize);resizeObserver.observe(container);
     const onContextLost=e=>{e.preventDefault();cancelAnimationFrame(raf);fallback();};
     renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
-    const onVisibility=()=>{if(document.visibilityState==='visible'&&!disposed){last=0;raf=requestAnimationFrame(animate);}else cancelAnimationFrame(raf);};
+    const onVisibility=()=>{if(document.visibilityState==='visible'&&!disposed){last=0;start=0;frame=0;raf=requestAnimationFrame(animate);}else cancelAnimationFrame(raf);};
     document.addEventListener('visibilitychange',onVisibility);
+    const skyLow=new THREE.Color('#080b12'),skyHigh=new THREE.Color('#20202a');
     const animate=now=>{
       if(disposed||document.visibilityState!=='visible')return;
       if(!start)start=now;const dt=Math.min(.05,(now-(last||now))/1000);last=now;frame++;
@@ -167,7 +168,7 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
       flagPositions.needsUpdate=true;flagGeometry.computeVertexNormals();
       scene.fog.density=.024-p*.013;
       sunrise.material.opacity=smooth(.78,.98,p)*.13;
-      scene.background.lerpColors(new THREE.Color('#080b12'),new THREE.Color('#20202a'),smooth(.4,1,p));
+      scene.background.lerpColors(skyLow,skyHigh,smooth(.4,1,p));
       sunrise.material.opacity=smooth(.78,.98,p)*.13;
       scene.background.lerpColors(new THREE.Color('#080b12'),new THREE.Color('#20202a'),smooth(.4,1,p));
       renderer.render(scene,camera);
