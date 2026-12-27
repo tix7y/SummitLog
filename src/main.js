@@ -391,7 +391,7 @@ function finishFocus(completed = false) {
   const timer = timerData();
   if (!timer) return;
   const elapsed = Math.max(0, Math.round((timer.durationMs - timerRemaining(timer)) / 1000));
-  if (completed) routeCompleteFeedback();
+  if (completed) routeCompleteFeedback(timer.sound !== false);
   else if (timer.sound !== false) playFocusSound();
   pauseFocus();
   store.logFocus(elapsed, timer.stepId);
