@@ -3,6 +3,7 @@ import { createStore, allSteps, progress, selectDashboard, formatDuration, strea
 import { setupTelegram } from './core/telegram.js';
 import { mountWave } from './core/wave.js';
 import { renderProgressCard, exportPng } from './core/export.js';
+import { checkpointFeedback, timerFeedback, tabFeedback, routeCompleteFeedback } from './core/feedback.js';
 
 const telegram = setupTelegram();
 const tg = telegram.tg;
@@ -60,6 +61,7 @@ function notify(message) {
   toastTimer = setTimeout(() => node.classList.remove('show'), 2600);
 }
 function setPage(next, id = null) {
+  if (page !== next) tabFeedback();
   if (waveCleanup) { waveCleanup(); waveCleanup = null; }
   page = next;
   selectedRoute = id;
@@ -327,6 +329,7 @@ function startFocus() {
   delete timer.startedAt;
   store.state.focusTimer = timer;
   store.save();
+  timerFeedback();
   updateTimerDisplay();
   notify('Фокус-сессия началась');
 }
@@ -361,7 +364,8 @@ function finishFocus(completed = false) {
   const timer = timerData();
   if (!timer) return;
   const elapsed = Math.max(0, Math.round((timer.durationMs - timerRemaining(timer)) / 1000));
-  if (completed && timer.sound !== false) playFocusSound();
+  if (completed) routeCompleteFeedback();
+  else if (timer.sound !== false) playFocusSound();
   pauseFocus();
   store.logFocus(elapsed, timer.stepId);
   store.state.focusTimer = null;
@@ -403,7 +407,7 @@ function toggleStep(id) {
       item.days = [...new Set([...(item.days || []), today()])];
       store.addJournal({ type: 'done', title: step.name, detail: item.name });
       if (store.state.focus === id) store.state.focus = null;
-      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+      checkpointFeedback();
       notify('Чекпоинт закрыт');
     } else {
       const date = step.date;
