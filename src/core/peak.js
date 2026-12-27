@@ -116,6 +116,11 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
     const base=new THREE.Mesh(new THREE.BoxGeometry(2.8,2.2,2.3),metal);base.position.y=1.1;beacon.add(base);
     const roof=new THREE.Mesh(new THREE.ConeGeometry(2.1,.9,4),new THREE.MeshStandardMaterial({color:'#778590',metalness:.5,roughness:.55}));roof.position.y=2.65;roof.rotation.y=Math.PI/4;beacon.add(roof);
     const mast=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,5,6),metal);mast.position.set(0,5.2,0);beacon.add(mast);
+    const flagGeometry=new THREE.PlaneGeometry(2.3,1.15,8,4);
+    const flag=new THREE.Mesh(flagGeometry,new THREE.MeshStandardMaterial({color:'#b9c2c9',roughness:.8,side:THREE.DoubleSide}));
+    flag.position.set(1.12,6.45,.02);beacon.add(flag);
+    const flagPositions=flagGeometry.attributes.position;
+    const flagBase=Float32Array.from(flagPositions.array);
     const lens=new THREE.Mesh(new THREE.SphereGeometry(.28,12,8),new THREE.MeshBasicMaterial({color:'#ffe7b8',toneMapped:false}));lens.position.y=3.3;beacon.add(lens);
     const halo=makeGlow('#ffe7b8');halo.position.copy(lens.position);halo.scale.set(6,6,1);beacon.add(halo);
     const beam=new THREE.Mesh(new THREE.ConeGeometry(9,28,24,1,true),new THREE.MeshBasicMaterial({color:'#e8d5b1',transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -156,6 +161,8 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
       camera.lookAt(Math.sin(t*.12)*1.5,terrainHeight(0,0)+p*7,-10-p*16);
       if(snow.material.uniforms){snow.material.uniforms.uTime.value=t;snow.material.uniforms.uWind.value=.45+Math.min(12,streak)*.09;snow.material.uniforms.uFocus.value=focus?1:0;}
       beam.rotation.y=Math.sin(t*.12)*.32;
+      for(let i=0;i<flagPositions.count;i++){const x=flagBase[i*3];flagPositions.setZ(i,flagBase[i*3+2]+Math.sin(t*2.1+x*2.4)*.12*(x+1.2)/2.3);}
+      flagPositions.needsUpdate=true;flagGeometry.computeVertexNormals();
       scene.fog.density=.024-p*.013;
       renderer.render(scene,camera);
       raf=requestAnimationFrame(animate);
