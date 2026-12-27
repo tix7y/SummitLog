@@ -339,3 +339,31 @@ button:active{transform:scale(.97)}
 .pack-card{margin-bottom:15px}
 .pack-bottom>strong{font:11px 'DM Mono',monospace}
 .form-card{margin-bottom:0;padding-bottom:7rem}
+
+/* Optional DARK pack: full app night palette */
+html.theme-dark body{background:#101011;color:#f3f3f1}
+html.theme-dark .topbar,html.theme-dark .tabbar{background:rgba(16,16,17,.97);border-color:#303033}
+html.theme-dark .brand-name,html.theme-dark .page-title,html.theme-dark h1,html.theme-dark h2,html.theme-dark .metric strong{color:#f3f3f1}
+html.theme-dark .subtle,html.theme-dark .muted-label,html.theme-dark .route-meta,html.theme-dark .checkpoint-copy small{color:#999}
+html.theme-dark .metric,html.theme-dark .route-tile,html.theme-dark .height-card,html.theme-dark .pack-card,html.theme-dark .form-card,html.theme-dark .focus-option{background:#1b1b1d;border-color:#333}
+html.theme-dark .route-open,html.theme-dark .route-tile>strong,html.theme-dark .height-card h2,html.theme-dark .pack-card h2{color:#f3f3f1}
+html.theme-dark input,html.theme-dark textarea,html.theme-dark select{background:#222;color:#f3f3f1;border-color:#444}
+html.theme-dark .template-tile{background:#1b1b1d;color:#eee;border-color:#393939}
+html.theme-dark .template-tile.selected{background:#f3f3f1!important;color:#111!important}
+html.theme-dark .route-line{background:#39393b}
+html.theme-dark .route-line i{background:#f3f3f1}
+html.theme-dark .heat-cell{background:#38383a}
+html.theme-dark .heat-cell.on{background:#f3f3f1}
+html.theme-dark .heat-cell.selected{outline-color:#f3f3f1}
+html.theme-dark .heat-detail,html.theme-dark .journal-item{border-color:#343437}
+html.theme-dark .route-filters button{background:#1b1b1d;color:#ddd;border-color:#3c3c3e}
+html.theme-dark .route-filters button.selected{background:#f3f3f1;color:#111}
+html.theme-dark .tabbar button.active{color:#f3f3f1}
+html.theme-dark .modal-panel{background:#1b1b1d;border-color:#444}
+html.theme-dark .modal-close{color:#ddd;border-color:#555}
+html.theme-dark .primary-button{background:#f3f3f1;color:#111}
+html.theme-dark .timer-progress{background:#38383a}
+html.theme-dark .timer-progress i{background:#f3f3f1}
+html.theme-dark .activity-bars{border-color:#38383a}
+html.theme-dark .daily-changes{border-color:#38383a}
+html.theme-dark .journal-item small,html.theme-dark .journal-item time{color:#999}
