@@ -24,6 +24,20 @@ export default async function handler(req,res){
  try{
  if(b.update_id!==undefined){
  if(!process.env.TELEGRAM_WEBHOOK_SECRET||!eq(req.headers['x-telegram-bot-api-secret-token'],process.env.TELEGRAM_WEBHOOK_SECRET))return res.status(403).end();
+ if(b.message?.text){
+ const m=b.message;const cmd=m.text.trim().split(/\\s+/)[0].split('@')[0].toLowerCase();
+ const url=process.env.WEBAPP_URL||'https://summitlog-one.vercel.app/';
+ const texts={
+ '/start':'<b>Добро пожаловать в SummitLog!</b>\\n\\nПревращай цели в маршруты, разбивай их на высоты и отслеживай прогресс. Фокус дня, стрики и виджеты помогут держать курс.',
+ '/help':'<b>Как пользоваться SummitLog</b>\\n\\n1. <b>Выбери цель.</b> Создай маршрут к своему результату.\\n\\n2. <b>Разбей маршрут на высоты:</b> Основа → Практика → Результат.\\n\\n3. <b>Отмечай чекпоинты и фокус дня.</b> Следи за стриками и прогрессом в виджетах.',
+ '/widgets':'<b>Виджеты SummitLog</b>\\n\\nМонохромные виджеты-триптихи объединяют три карточки в одну композицию и визуально отражают прогресс.\\n\\nОблачная синхронизация и оплата через Telegram Stars пока в разработке.'
+ };
+ if(Object.hasOwn(texts,cmd)){
+ const body={chat_id:m.chat.id,text:texts[cmd],parse_mode:'HTML'};
+ if(cmd==='/start'&&m.chat.type==='private')body.reply_markup={inline_keyboard:[[{text:'Открыть SummitLog',web_app:{url}}]]};
+ await bot('sendMessage',body);
+ }
+ }
  if(b.pre_checkout_query){
  const q=b.pre_checkout_query;let o=null;
  if(/^sl:[0-9a-f-]{36}$/.test(q.invoice_payload))o=(await db('summit_orders?id=eq.'+q.invoice_payload.slice(3)))[0];
