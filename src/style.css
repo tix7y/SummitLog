@@ -367,3 +367,22 @@ html.theme-dark .timer-progress i{background:#f3f3f1}
 html.theme-dark .activity-bars{border-color:#38383a}
 html.theme-dark .daily-changes{border-color:#38383a}
 html.theme-dark .journal-item small,html.theme-dark .journal-item time{color:#999}
+
+
+/* Reliability and backup controls */
+.focus-pick{display:flex;align-items:center;gap:12px;min-width:0}
+.focus-copy{min-width:0;flex:1;overflow:hidden}
+.focus-pick>[data-act="nav"]{white-space:nowrap;min-width:fit-content;flex-shrink:0;padding-inline:16px}
+.focus-copy strong,.focus-copy small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pack-mini{display:flex;align-items:center;justify-content:center;gap:12px;min-width:0;width:100%;height:100%;padding:16px}
+.pack-preview{align-items:center;justify-content:center}
+.pack-preview.dark .mini-chart i{background:#F5F5F5}
+.pack-preview.dark .mini-card:after{border-bottom-color:#F5F5F5}
+.pack-preview .mini-card,.pack-preview .mini-chart,.pack-preview .mini-grid{flex-shrink:0}
+.backup-actions{display:grid;gap:10px;margin-top:16px}
+.backup-import{display:flex;align-items:center;justify-content:center;min-height:46px;padding:12px 16px;border:1px solid #c9c9c4;border-radius:13px;background:#fff;color:#222;font-size:13px;font-weight:650;cursor:pointer}
+.backup-import input{display:none}
+html.theme-dark .backup-import{background:#222;color:#f3f3f1;border-color:#444}
+.primary-button{background:#111;color:#fff;border:1px solid #111;border-radius:12px;padding:13px 17px;font-weight:700}
+.danger-button{color:#DC2626!important;border-color:#e7baba}
+.route-footer-actions .danger-button,.route-quick-actions .danger-button{color:#DC2626!important}
