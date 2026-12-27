@@ -61,19 +61,19 @@ async function profileState(telegramId){
  const rows=await db('summit_profiles?telegram_id=eq.'+encodeURIComponent(String(telegramId)));
  return rows[0]?.state||{routes:[],focus:null};
 }
-function widgetKeyboard(kind){
- const label=(k,t)=>({text:(kind===k?'• ':'')+t,callback_data:'w:'+k});
+function widgetKeyboard(kind,userId){
+ const label=(k,t)=>({text:(kind===k?'• ':'')+t,callback_data:'w:'+k+':'+userId});
  return {inline_keyboard:[
   [label('triptych','Триптих'),label('streak','Стрик дня')],
   [label('height','Итог высоты')],
-  [{text:'↻ Обновить',callback_data:'w:refresh:'+kind}]
+  [{text:'↻ Обновить',callback_data:'w:refresh:'+kind+':'+userId}]
  ]};
 }
 async function showWidget(chatId,userId,kind,messageId){
  const state=await profileState(userId),svg=widgetSvg(state,kind);
  const p=progressState(state);
  const caption=`<b>SummitLog · ${kind==='streak'?'Стрик дня':kind==='height'?'Итог высоты':'Триптих'}</b>\\n${p.pct}% маршрута · высоты ${p.complete}/3 · стрик ${p.streak} дн.\\n\\nВыбирай формат кнопками — приложение открывать не нужно.`;
- if(messageId)return sendWidgetPhoto('editMessageMedia',{chat_id:chatId,message_id:messageId,media:{type:'photo',media:'attach://photo',caption,parse_mode:'HTML'},reply_markup:widgetKeyboard(kind)},svg);
+ if(messageId)return sendWidgetPhoto('editMessageMedia',{chat_id:chatId,message_id:messageId,media:{type:'photo',media:'attach://photo',caption,parse_mode:'HTML'},reply_markup:widgetKeyboard(kind,userId)},svg);
  return sendWidgetPhoto('sendPhoto',{chat_id:chatId,caption,parse_mode:'HTML',reply_markup:widgetKeyboard(kind)},svg);
 }
 
@@ -109,14 +109,17 @@ export default async function handler(req,res){
  if(b.callback_query){
   const q=b.callback_query, data=String(q.data||'');
   if(data.startsWith('w:')){
-   const parts=data.split(':'),kind=['triptych','streak','height'].includes(parts[1])?parts[1]:(parts[2]||'triptych');
-   const last=widgetCooldown.get(String(q.from.id))||0;
+   const parts=data.split(':'),action=parts[1],kind=action==='refresh'?parts[2]:action,owner=action==='refresh'?parts[3]:parts[2];
    try{
-    if(Date.now()-last<10000&&parts[1]==='refresh')await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Обновлять можно раз в 10 секунд.'});
+    if(String(owner)!==String(q.from.id)){await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Эта карточка принадлежит другому пользователю.',show_alert:true});}
     else{
-     widgetCooldown.set(String(q.from.id),Date.now());
-     await bot('answerCallbackQuery',{callback_query_id:q.id});
-     await showWidget(q.message.chat.id,q.from.id,kind,q.message.message_id);
+     const last=widgetCooldown.get(String(q.from.id))||0;
+     if(Date.now()-last<10000)await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Подожди 10 секунд перед следующим обновлением.'});
+     else{
+      widgetCooldown.set(String(q.from.id),Date.now());
+      await bot('answerCallbackQuery',{callback_query_id:q.id});
+      await showWidget(q.message.chat.id,q.from.id,['triptych','streak','height'].includes(kind)?kind:'triptych',q.message.message_id);
+     }
     }
    }catch{try{await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Не удалось обновить карточку.',show_alert:true})}catch{}}
   }else await bot('answerCallbackQuery',{callback_query_id:q.id});
