@@ -19,7 +19,7 @@ const widgetCooldown=new Map();
 const escXml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function progressState(state){
  const routes=Array.isArray(state?.routes)?state.routes:[];
- const route=routes[0]||{name:'Мой маршрут',levels:[{name:'Основа',steps:[]},{name:'Практика',steps:[]},{name:'Результат',steps:[] }],days:[]};
+ const focused=routes.find(r=>(r.levels||[]).some(l=>(l.steps||[]).some(step=>step.id===state?.focus)));\n const route=focused||routes[routes.length-1]||{name:'Мой маршрут',levels:[{name:'Основа',steps:[]},{name:'Практика',steps:[]},{name:'Результат',steps:[] }],days:[]};
  const levels=(route.levels||[]).slice(0,3);
  while(levels.length<3)levels.push({name:['Основа','Практика','Результат'][levels.length],steps:[]});
  const done=levels.reduce((n,l)=>n+(l.steps||[]).filter(s=>s.done).length,0);
