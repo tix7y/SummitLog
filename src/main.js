@@ -40,7 +40,9 @@ const dashboard = () => selectDashboard(store.state);
 const timerData = () => store.state.focusTimer || null;
 const timerRemaining = timer => {
   if (!timer) return 0;
-  return Math.max(0, timer.remainingMs - (timer.running ? Date.now() - timer.startedAt : 0));
+  if (!timer.running) return Math.max(0, Number(timer.remainingMs) || 0);
+  const endTime = Number(timer.targetEndTime) || (Number(timer.startedAt) + Number(timer.remainingMs));
+  return Math.max(0, endTime - Date.now());
 };
 const fmtClock = ms => {
   const seconds = Math.ceil(ms / 1000);
@@ -64,7 +66,7 @@ function setPage(next, id = null) {
   modal = '';
   notice = '';
   render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'instant' });
   if (page === 'home') telegram.hideBack?.();
   else telegram.back(() => setPage('home'));
   if (page === 'new') {
@@ -241,7 +243,7 @@ function routeScreen(item) {
   const nextLevel = item.levels.find(level => level.steps.some(step => !step.done));
   return `
     <button class="back-link" data-act="nav" data-id="routes">← Все маршруты</button>
-    <div class="eyebrow">МАРШРУТ / ${progress(item)}% COMPLETE</div><h1 class="page-title route-title">${esc(item.name)}</h1>
+    <div class="eyebrow">МАРШРУТ / ${progress(item)}% ГОТОВО</div><h1 class="page-title route-title">${esc(item.name)}</h1>
     <section class="route-hero"><canvas id="route-wave" class="wave"></canvas><div class="route-hero-foot"><strong>${progress(item)}<small>%</small></strong><span>${completed} из ${steps.length} чекпоинтов</span></div></section>
     <div class="metric-grid compact">
       <div class="metric"><span>ТЕМП</span><strong>${dashboard().pace}</strong><small>в день</small></div>
@@ -261,8 +263,8 @@ function routeScreen(item) {
   `;
 }
 function packsScreen() {
-  const unlocked=store.state.unlockedPacks||['mono'];
-  const pack=(number,code,title,desc,price,sku,preview,free=false)=>`<article class="pack-card"><div class="pack-visual pack-preview ${code.toLowerCase()}"><span class="pack-number">${number}</span><div class="pack-mini">${preview}</div><b>${code}</b></div><div class="eyebrow">НАБОР / ${code}</div><h2>${title}</h2><p>${desc}</p><div class="pack-bottom"><strong>${unlocked.includes(sku)?'ОТКРЫТ':free?'БЕСПЛАТНО':(price==='info'?'Подробнее':price+' ★')}</strong>${unlocked.includes(sku)?'<span class="pack-active">Активно</span>':btn(free?'Активировать':price+' ★',free?'activate-pack':price==='info'?'pack-info':'buy',sku,'quiet-button')}</div></article>`;
+  const unlocked=[...new Set([...(store.state.unlockedPacks||['mono']), ...(window.summitEntitlements||[])])];
+  const pack=(number,code,title,desc,price,sku,preview,free=false)=>`<article class="pack-card"><div class="pack-visual pack-preview ${code.toLowerCase()}"><span class="pack-number">${number}</span><div class="pack-mini">${preview}</div><b>${code}</b></div><div class="eyebrow">НАБОР / ${code}</div><h2>${title}</h2><p>${desc}</p><div class="pack-bottom"><strong>${unlocked.includes(sku)?'ОТКРЫТ':free?'БЕСПЛАТНО':(price==='info'?'Подробнее':price+' ★')}</strong>${unlocked.includes(sku)?'<span class="pack-active">Активно</span>':btn(free?'Активировать':price==='info'?'Подробнее':'Купить',free?'activate-pack':price==='info'?'pack-info':'buy',sku,'quiet-button')}</div></article>`;
   return `
     <div class="eyebrow">ДОПОЛНИТЕЛЬНЫЕ ВОЗМОЖНОСТИ</div><h1 class="page-title">Паки<span class="title-count">✳</span></h1>
     <p class="subtle">Наборы оформления, шаблонов и аналитики SummitLog.</p>
@@ -319,8 +321,10 @@ function startFocus() {
   let timer = timerData();
   if (!timer) timer = { durationMs: preset * 60000, remainingMs: preset * 60000, running: false, stepId: store.state.focus };
   if (timer.running) return;
+  timer.remainingMs = timerRemaining(timer);
   timer.running = true;
-  timer.startedAt = Date.now();
+  timer.targetEndTime = Date.now() + timer.remainingMs;
+  delete timer.startedAt;
   store.state.focusTimer = timer;
   store.save();
   updateTimerDisplay();
@@ -331,6 +335,7 @@ function pauseFocus() {
   if (!timer?.running) return;
   timer.remainingMs = timerRemaining(timer);
   timer.running = false;
+  delete timer.targetEndTime;
   delete timer.startedAt;
   store.state.focusTimer = timer;
   store.save();
@@ -377,14 +382,11 @@ function timerTick() {
   const remaining = timerRemaining(timer);
   updateTimerDisplay();
   if (remaining <= 0) finishFocus(true);
-  else if (Date.now() - lastTick > 15000) {
-    lastTick = Date.now();
-    store.state.focusTimer.remainingMs = remaining;
-    store.state.focusTimer.startedAt = Date.now();
-    store.save();
-  }
+  // Remaining time is derived from targetEndTime; interval throttling cannot make the timer drift.
 }
 timerInterval = setInterval(timerTick, 500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) timerTick(); });
+window.addEventListener('pageshow', timerTick);
 
 function toggleStep(id) {
   for (const item of store.state.routes) {
@@ -437,6 +439,29 @@ app.addEventListener('change', event => {
   }
 });
 
+app.addEventListener('change', async event => {
+  if (event.target.id !== 'backup-file') return;
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 2_000_000) throw new Error('Файл больше 2 МБ');
+    const parsed = JSON.parse(await file.text());
+    const incoming = parsed?.state || parsed;
+    if (!incoming || !Array.isArray(incoming.routes)) throw new Error('В файле нет списка маршрутов');
+    if (!window.confirm('Заменить текущие данные SummitLog содержимым резервной копии? Сначала экспортируй текущую версию, если хочешь её сохранить.')) return;
+    for (const key of Object.keys(store.state)) delete store.state[key];
+    Object.assign(store.state, incoming);
+    store.save();
+    modal = '';
+    render();
+    notify('Резервная копия импортирована');
+  } catch (error) {
+    notify(error.message || 'Не удалось прочитать резервную копию');
+  } finally {
+    event.target.value = '';
+  }
+});
+
 app.addEventListener('submit', event => {
   event.preventDefault();
   if (event.target.id === 'create-form') {
@@ -469,7 +494,23 @@ app.addEventListener('click', async event => {
   if (!button) return;
   const action = button.dataset.act;
   const id = button.dataset.id;
-  if (action === 'sync-info') return notify(store.cloudReady ? 'Облачная синхронизация активна' : 'Локальный режим: данные сохраняются на устройстве');
+  if (action === 'sync-info') return showModal(`
+    <div class="eyebrow">ХРАНЕНИЕ ДАННЫХ</div><h2>${store.cloudReady ? 'Облачная синхронизация' : 'Локальная копия'}</h2>
+    <p class="subtle">${store.cloudReady ? 'Маршруты синхронизируются с защищённым профилем Telegram.' : 'Данные пока хранятся на этом устройстве. Сохрани резервную копию перед очисткой кэша или переносом на другое устройство.'}</p>
+    <div class="backup-actions">
+      ${btn('Экспортировать JSON','export-json','','primary-button full')}
+      <label class="backup-import">Импортировать JSON<input id="backup-file" type="file" accept="application/json,.json"></label>
+    </div>
+  `);
+  if (action === 'export-json') {
+    const backup = { app: 'SummitLog', version: 1, exportedAt: new Date().toISOString(), state: store.state };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href = url; link.download = 'summitlog-backup-' + today() + '.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    notify('Резервная копия JSON сохранена');
+    return;
+  }
   if (action === 'nav') return setPage(id);
   if (action === 'open-route') return setPage('route', id);
   if (action === 'route-filter') { routeFilter=id; render(); return; }
@@ -544,7 +585,13 @@ app.addEventListener('click', async event => {
     try {
       const { link } = await store.request('invoice', { sku: id });
       tg.openInvoice(link, async status => {
-        if (status === 'paid') { await store.initCloud(); notify('Покупка обрабатывается'); }
+        if (status === 'paid') {
+          await store.initCloud();
+          store.state.unlockedPacks = [...new Set([...(store.state.unlockedPacks || ['mono']), ...(window.summitEntitlements || [])])];
+          store.save();
+          render();
+          notify('Покупка подтверждена');
+        }
       });
     } catch { notify('Не удалось открыть счёт'); }
   }
