@@ -83,7 +83,7 @@ function render() {
   app.innerHTML = `
     <header class="topbar">
       <img class="brand-mark" src="/logo.svg?v=20261227-compass-2" alt="SummitLog — компас и горы"><div class="brand-name">SummitLog</div>
-      <div class="sync-state" title="${store.cloudReady ? 'Облако подключено' : 'Локальное сохранение'}"><i></i>${store.cloudReady ? 'SYNC' : 'LOCAL'}</div>
+      <button class="sync-state" data-act="sync-info" title="Нажми для статуса синхронизации"><i></i>${store.cloudReady ? 'SYNC' : 'LOCAL'}</button>
     </header>
     <main class="screen" key="${page}">${content}</main>
     <nav class="tabbar">
@@ -421,6 +421,7 @@ app.addEventListener('click', async event => {
   if (!button) return;
   const action = button.dataset.act;
   const id = button.dataset.id;
+  if (action === 'sync-info') return notify(store.cloudReady ? 'Облачная синхронизация активна' : 'Локальный режим: данные сохраняются на устройстве');
   if (action === 'nav') return setPage(id);
   if (action === 'open-route') return setPage('route', id);
   if (action === 'template') {
