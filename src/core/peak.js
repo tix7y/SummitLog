@@ -110,6 +110,8 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
     const halo=makeGlow('#ffe7b8');halo.position.copy(lens.position);halo.scale.set(6,6,1);beacon.add(halo);
     const beam=new THREE.Mesh(new THREE.ConeGeometry(9,28,24,1,true),new THREE.MeshBasicMaterial({color:'#e8d5b1',transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     beam.position.set(0,4,-10);beam.rotation.x=Math.PI/2;beacon.add(beam);
+    const headlamp=new THREE.Mesh(new THREE.ConeGeometry(2.8,15,16,1,true),new THREE.MeshBasicMaterial({color:'#c8d9e8',transparent:true,opacity:.035,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+    headlamp.position.set(0,3,8);headlamp.rotation.x=-Math.PI/2;headlamp.visible=mode==='focus';scene.add(headlamp);
     let snow=makeSnow(quality==='full'?2200:850);scene.add(snow);
     const stars=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#dce7f1',size:.12,transparent:true,opacity:.75}));
     const starPos=[];for(let i=0;i<180;i++)starPos.push((Math.random()-.5)*120,18+Math.random()*35,-50+Math.random()*90);
