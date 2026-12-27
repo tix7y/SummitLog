@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="5"><path d="M21 65a33 33 0 1 1 58 0"/><path d="M6 88l19-20 12 12 18-22 15 16 8-9 17 23z"/></g><g fill="currentColor"><path d="M50 3l5 16-5 10-5-10zM3 48l18-5 9 5-9 5zM97 48l-18-5-9 5 9 5zM30 67l15-29 26-13-15 28z"/><circle cx="50" cy="47" r="4" fill="#f3f3f1"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-labelledby="title">
+<title id="title">SummitLog compass and mountain emblem</title>
+<g fill="none" stroke="#050505" stroke-width="34" stroke-linecap="square" stroke-linejoin="miter">
+  <path d="M351 620 A245 245 0 1 1 649 620"/>
+  <path d="M244 747 L339 638 L420 719 L509 616 L562 666 L614 593 L759 747 Z"/>
+</g>
+<g fill="#050505">
+  <path d="M500 150 L522 246 L500 294 L478 246 Z"/>
+  <path d="M150 500 L246 478 L294 500 L246 522 Z"/>
+  <path d="M850 500 L754 478 L706 500 L754 522 Z"/>
+  <path d="M384 653 L468 463 L615 383 L535 570 Z"/>
+</g>
+<circle cx="500" cy="500" r="34" fill="#f3f3f1"/>
+<path d="M244 747 L339 638 L420 719 L509 616 L562 666 L614 593 L759 747" fill="none" stroke="#050505" stroke-width="34" stroke-linejoin="miter"/>
+</svg>
