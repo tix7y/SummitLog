@@ -261,7 +261,7 @@ function routeScreen(item) {
 }
 function packsScreen() {
   const unlocked=store.state.unlockedPacks||['mono'];
-  const pack=(number,code,title,desc,price,sku,preview,free=false)=>`<article class="pack-card"><div class="pack-visual pack-preview ${code.toLowerCase()}"><span class="pack-number">${number}</span><div class="pack-mini">${preview}</div><b>${code}</b></div><div class="eyebrow">НАБОР / ${code}</div><h2>${title}</h2><p>${desc}</p><div class="pack-bottom"><strong>${unlocked.includes(sku)?'ОТКРЫТ':free?'БЕСПЛАТНО':price+' ★'}</strong>${unlocked.includes(sku)?'<span class="pack-active">Активно</span>':btn(free?'Активировать':price+' ★',free?'activate-pack':'buy',sku,'quiet-button')}</div></article>`;
+  const pack=(number,code,title,desc,price,sku,preview,free=false)=>`<article class="pack-card"><div class="pack-visual pack-preview ${code.toLowerCase()}"><span class="pack-number">${number}</span><div class="pack-mini">${preview}</div><b>${code}</b></div><div class="eyebrow">НАБОР / ${code}</div><h2>${title}</h2><p>${desc}</p><div class="pack-bottom"><strong>${unlocked.includes(sku)?'ОТКРЫТ':free?'БЕСПЛАТНО':(price==='info'?'Подробнее':price+' ★')}</strong>${unlocked.includes(sku)?'<span class="pack-active">Активно</span>':btn(free?'Активировать':price+' ★',free?'activate-pack':price==='info'?'pack-info':'buy',sku,'quiet-button')}</div></article>`;
   return `
     <div class="eyebrow">ДОПОЛНИТЕЛЬНЫЕ ВОЗМОЖНОСТИ</div><h1 class="page-title">Паки<span class="title-count">✳</span></h1>
     <p class="subtle">Наборы оформления, шаблонов и аналитики SummitLog.</p>
@@ -515,6 +515,7 @@ app.addEventListener('click', async event => {
     setPage('routes');
     return notify('Маршрут удалён');
   }
+  if (action === 'pack-info') { showModal('<div class="eyebrow">СКОРО</div><h2>Ночная тема</h2><p class="subtle">Тёмное оформление всех экранов появится в следующем обновлении.</p>'); return; }
   if (action === 'activate-pack') { store.state.unlockedPacks ||= ['mono']; if(!store.state.unlockedPacks.includes(id)) store.state.unlockedPacks.push(id); store.save(); render(); notify('Пак активирован'); return; }
   if (action === 'buy') {
     if (!store.cloudReady || !tg?.openInvoice) return notify('Открой приложение через Telegram для покупки');
