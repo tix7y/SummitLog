@@ -1,70 +1,461 @@
 import './style.css';
-const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); if(tg){const syncTheme=()=>{document.documentElement.dataset.tgTheme=tg.colorScheme||'light';};syncTheme();tg.onEvent('themeChanged',syncTheme);} if(tg){document.documentElement.style.setProperty('--tg-height', (tg.viewportStableHeight || window.innerHeight)+'px');tg.onEvent('viewportChanged',()=>document.documentElement.style.setProperty('--tg-height',(tg.viewportStableHeight || window.innerHeight)+'px'));}
-const app=document.querySelector('#app');
-const key='summitlog-v1'+(tg?.initDataUnsafe?.user?.id ? '-'+tg.initDataUnsafe.user.id : ''); let db;
-try{db=JSON.parse(localStorage.getItem(key))||{routes:[],focus:null}}catch{db={routes:[],focus:null}}
-let page='home', selected=null, modal='', draft=null, notice='';
-const uid=()=>crypto.randomUUID?.()||Date.now()+'-'+Math.random();
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let revision=0, cloudReady=false, dirty=false, timer, busy=false, blocked=false;
-const save=()=>{localStorage.setItem(key,JSON.stringify(db));dirty=true;localStorage.setItem(key+'-dirty','1');scheduleSync()};
-async function request(action,extra={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,initData:tg?.initData,...extra})});if(!r.ok)throw Error(String(r.status));return r.json()}
-function scheduleSync(){if(cloudReady&&!blocked){clearTimeout(timer);timer=setTimeout(sync,500)}}
-async function sync(){if(!cloudReady||!dirty||busy||blocked)return;busy=true;const snapshot=JSON.stringify(db);try{const result=await request('save',{state:JSON.parse(snapshot),revision});revision=result.revision;if(JSON.stringify(db)===snapshot){dirty=false;localStorage.removeItem(key+'-dirty');localStorage.setItem(key+'-rev',String(revision))}else{localStorage.setItem(key+'-rev',String(revision));scheduleSync()}}catch(e){if(e.message==='409'){blocked=true;alert('Конфликт версий. Локальные данные сохранены; синхронизация остановлена.')} }finally{busy=false;if(dirty&&!blocked&&navigator.onLine)scheduleSync()}}
-async function initCloud(){if(!tg?.initData)return;try{const data=await request('load');dirty=localStorage.getItem(key+'-dirty')==='1';const oldRev=Number(localStorage.getItem(key+'-rev')||0);if(dirty&&data.revision!==oldRev){blocked=true;alert('Есть несинхронизированные изменения и новая облачная версия. Локальная копия сохранена.');return}revision=data.revision;if(!dirty&&data.state){db=data.state;localStorage.setItem(key,JSON.stringify(db));render()}else if(!data.state&&db.routes.length){dirty=true;localStorage.setItem(key+'-dirty','1')}localStorage.setItem(key+'-rev',String(revision));cloudReady=true;window.summitEntitlements=data.entitlements;scheduleSync()}catch{}}
-window.addEventListener('online',scheduleSync);
-const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-const templates=[['Учёба',['Основа','Практика','Закрепление']],['Физформа',['Подготовка','Регулярность','Результат']],['Накопления',['План','Накопление','Цель']],['Личный проект',['Идея','Первая версия','Запуск']]];
-const mountain=(cls='')=>`<svg class="${cls}" viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M-20 155L76 64 115 98 202 15 258 78 294 49 430 160"/><path d="M-20 166L76 76 115 110 202 29 258 90 294 62 430 172"/><path d="M-20 177L76 89 115 122 202 43 258 102 294 75 430 184"/><path d="M-20 188L76 102 115 134 202 57 258 114 294 88 430 196"/><path d="M-20 199L76 115 115 146 202 71 258 126 294 101 430 208"/><path d="M-20 210L76 128 115 158 202 85 258 138 294 114 430 220"/></g></svg>`;
-const all=r=>r.levels.flatMap(l=>l.steps);
-const pct=r=>Math.round(all(r).filter(s=>s.done).length/Math.max(1,all(r).length)*100);
-function route(){return db.routes.find(r=>r.id===selected)}
-function streak(r){let days=[...new Set(r.days||[])].sort();let d=new Date();d.setHours(12,0,0,0);const fmt=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');if(!days.includes(fmt(d)))d.setDate(d.getDate()-1);let n=0;while(days.includes(fmt(d))){n++;d.setDate(d.getDate()-1)}return n}
-function go(p,id=null){page=p;selected=id;modal='';notice='';render();window.scrollTo(0,0)}
-function btn(label,action,id='',cls=''){return `<button class="${cls}" data-act="${action}" data-id="${esc(id)}">${label}</button>`}
-function card(r){return `<button class="route" data-act="open" data-id="${r.id}"><span class="eyebrow">МАРШРУТ · ${r.levels.length} ВЫСОТ</span><strong>${esc(r.name)}</strong><div class="bar"><i style="width:${pct(r)}%"></i></div><small>${pct(r)}% · ${all(r).filter(s=>s.done).length}/${all(r).length} чекпоинтов</small></button>`}
-function render(){
-let body=''; const r=route();
-if(page==='home'){
-let f=db.routes.flatMap(r=>all(r).map(s=>({r,s}))).find(x=>x.s.id===db.focus&&!x.s.done);
-body=`<div class="eyebrow">ЛИЧНЫЙ НАВИГАТОР</div><h1>Главная</h1><section class="hero">${mountain()}<div class="hero-content"><span class="eyebrow">ФОКУС ДНЯ</span><h2>${f?esc(f.s.name):'Выбери следующий шаг'}</h2>${f? `<p>${esc(f.r.name)}</p>`+btn('Отметить выполненным','done',f.s.id,'light'):btn('Выбрать фокус','focus','','light')}</div></section><div class="heading"><h2>Маршруты</h2>${btn('+ Создать','new','','small')}</div>${db.routes.length?db.routes.map(card).join(''):'<p class="muted">Создай первый маршрут и начни восхождение.</p>'}`;
-}else if(page==='new'){
-body=`<h1>Новый маршрут</h1><p class="muted">Выбери шаблон или создай свой путь.</p><div class="templates">${templates.map(([n],i)=>btn(esc(n),'template',i)).join('')}</div><form id="create"><label>Название цели<input name="name" required maxlength="70" placeholder="Например, выучить английский"></label><label>Высоты (3–5, по одной на строку)<textarea name="levels" required rows="4" placeholder="Основа&#10;Практика&#10;Результат"></textarea></label><button>Создать маршрут</button><p class="error">${esc(notice)}</p></form>`;
-}else if(page==='route'&&r){
-body=`<div class="eyebrow">АЗИМУТ · ${pct(r)}% ДО ВЕРШИНЫ</div><h1>${esc(r.name)}</h1><section class="panel"><div class="bar"><i style="width:${pct(r)}%"></i></div><p>Стрик: ${streak(r)} дн. · ${all(r).filter(s=>!s.done).length} шагов осталось</p>${btn('Базовый лагерь','camp',r.id,'small')} ${btn('Карточка','share',r.id,'small')}</section>${r.levels.map((l,i)=>`<section class="level"><div class="eyebrow">ВЫСОТА 0${i+1}</div><h2>${esc(l.name)}</h2>${l.steps.map(s=>`<div class="step"><span>${s.done?'✓':'○'} ${esc(s.name)} <small>· ${esc(s.difficulty)}</small></span><div>${btn(s.done?'Отменить':'Готово','done',s.id,'tiny')} ${!s.done?btn('Фокус','setfocus',s.id,'tiny'):''}</div></div>`).join('')}${btn('+ Чекпоинт / ветка','add',i,'small')}</section>`).join('')}${btn('Удалить маршрут','delete',r.id,'outline')}`;
-}else if(page==='focus'){
-body=`<h1>Фокус дня</h1><p class="muted">Выбери один чекпоинт.</p>${db.routes.map(r=>`<section class="panel"><h2>${esc(r.name)}</h2>${all(r).filter(s=>!s.done).map(s=>btn(esc(s.name),'setfocus',s.id,'outline')).join('')}</section>`).join('')||btn('Создать маршрут','new')}`;
-}else if(page==='shop'){
-body=`<h1>Цифровые паки</h1><p class="muted">Покупки доступны внутри Telegram после подключения облака.</p><section class="panel"><h2>Монохромный пак</h2><p>50 Stars</p>${btn('Купить','buy','mono_pack')}</section><section class="panel"><h2>Сезонный маршрут</h2><p>100 Stars</p>${btn('Купить','buy','season_route')}</section><p>${window.summitEntitlements?.length?'Куплено: '+esc(window.summitEntitlements.join(', ')):''}</p>`;
-}else if(page==='community'){
-body=`<h1>Маршруты сообщества</h1><p class="muted">Готовые маршруты для копирования. Общая лента и рейтинги потребуют подключения сервера.</p>${templates.map(([n],i)=>btn('Копировать: '+esc(n),'copy',i,'outline')).join('')}`;
-}else body=btn('На главную','home');
-app.innerHTML=`<header><img src="/logo.svg" alt=""><b>SummitLog</b></header><main>${body}</main><nav>${[['home','⌂','Главная'],['new','＋','Создать'],['community','◇','Маршруты'],['shop','☆','Паки']].map(([p,ic,t])=>`<button data-act="${p}" class="${page===p?'active':''}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal?modal:''}`;
+import { createStore, allSteps, progress, selectDashboard, formatDuration, streakFor } from './core/store.js';
+import { setupTelegram } from './core/telegram.js';
+import { mountWave } from './core/wave.js';
+import { renderProgressCard, exportPng } from './core/export.js';
+
+const telegram = setupTelegram();
+const tg = telegram.tg;
+const store = createStore(tg);
+const app = document.querySelector('#app');
+const uid = () => crypto.randomUUID?.() || Date.now() + '-' + Math.random();
+const today = () => {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+};
+const templates = [
+  ['Учёба', ['Основа', 'Практика', 'Закрепление']],
+  ['Физическая форма', ['Подготовка', 'Регулярность', 'Результат']],
+  ['Накопления', ['План', 'Накопление', 'Цель']],
+  ['Личный проект', ['Идея', 'Первая версия', 'Запуск']]
+];
+let page = 'home';
+let selectedRoute = null;
+let modal = '';
+let cardState = 'idle';
+let cardRouteId = null;
+let waveCleanup = null;
+let toastTimer;
+let notice = '';
+let preset = 25;
+let timerInterval;
+let lastTick = 0;
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+const routeById = id => store.state.routes.find(route => route.id === id);
+const route = () => routeById(selectedRoute);
+const dashboard = () => selectDashboard(store.state);
+const timerData = () => store.state.focusTimer || null;
+const timerRemaining = timer => {
+  if (!timer) return 0;
+  return Math.max(0, timer.remainingMs - (timer.running ? Date.now() - timer.startedAt : 0));
+};
+const fmtClock = ms => {
+  const seconds = Math.ceil(ms / 1000);
+  return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+};
+const btn = (label, action, id = '', cls = '') => `<button type="button" class="${cls}" data-act="${action}" data-id="${esc(id)}">${label}</button>`;
+const mountain = () => `<svg class="contour" viewBox="0 0 600 240" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><path d="M-30 220 110 72 175 132 300 18 378 102 435 58 630 232"/><path d="M-30 235 110 88 175 148 300 34 378 118 435 74 630 247"/><path d="M-30 250 110 104 175 164 300 50 378 134 435 90 630 262"/><path d="M-30 265 110 120 175 180 300 66 378 150 435 106 630 277"/><path d="M-30 280 110 136 175 196 300 82 378 166 435 122 630 292"/></g></svg>`;
+
+function notify(message) {
+  const node = document.querySelector('#toast');
+  if (!node) return;
+  node.textContent = message;
+  node.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove('show'), 2600);
 }
-function addRoute(name,names){let r={id:uid(),name,levels:names.map(n=>({name:n,steps:[{id:uid(),name:n,done:false,difficulty:'Средняя'}]})),days:[]};db.routes.push(r);save();go('route',r.id)}
-function findStep(id){for(const r of db.routes){const s=all(r).find(s=>s.id===id);if(s)return {r,s}}}
-function dialog(html){modal=`<div class="overlay"><div class="dialog">${html}${btn('Закрыть','close','','outline')}</div></div>`;render()}
-app.addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);if(e.target.id==='create'){let levels=String(f.get('levels')).split('\n').map(x=>x.trim()).filter(Boolean);if(levels.length<3||levels.length>5){notice='Укажи от 3 до 5 высот.';app.querySelector('.error').textContent=notice;return}addRoute(String(f.get('name')).trim(),levels)}else if(e.target.id==='stepform'){let r=route();r.levels[Number(f.get('level'))].steps.push({id:uid(),name:String(f.get('name')).trim(),difficulty:f.get('difficulty'),done:false});save();modal='';render()}});
-app.addEventListener('click',async e=>{let b=e.target.closest('[data-act]');if(!b)return;let a=b.dataset.act,id=b.dataset.id;
-if(['home','new','community','focus','shop'].includes(a))return go(a);
-if(a==='buy'){if(!cloudReady||!tg?.openInvoice)return alert('Нужен подключённый Telegram и облако.');try{const {link}=await request('invoice',{sku:id});tg.openInvoice(link,async status=>{if(status==='paid'){await initCloud();alert('Платёж обрабатывается сервером. Обнови приложение для проверки доступа.')}})}catch{alert('Не удалось открыть счёт или пак уже куплен.')}return}
-if(a==='open')return go('route',id);
-if(a==='close'){modal='';return render()}
-if(a==='template'){let [n,ls]=templates[Number(id)];app.querySelector('[name=name]').value=n;app.querySelector('[name=levels]').value=ls.join('\n');return}
-if(a==='copy'){let [n,ls]=templates[Number(id)];return addRoute(n,ls)}
-if(a==='setfocus'){db.focus=id;save();return go('home')}
-if(a==='done'){let x=findStep(id);if(!x)return;x.s.done=!x.s.done;if(x.s.done){x.s.date=today();x.r.days=[...new Set([...(x.r.days||[]),today()])];if(db.focus===id)db.focus=null}else{let day=x.s.date;delete x.s.date;if(!all(x.r).some(s=>s.done&&s.date===day))x.r.days=(x.r.days||[]).filter(d=>d!==day)}save();return render()}
-if(a==='add')return dialog(`<h2>Новый чекпоинт</h2><form id="stepform"><input type="hidden" name="level" value="${Number(id)}"><label>Название<input required name="name" maxlength="70"></label><label>Сложность<select name="difficulty"><option>Лёгкая</option><option selected>Средняя</option><option>Сложная</option></select></label><button>Добавить</button></form>`);
-if(a==='camp'){let r=route();if(r.camp===today())return dialog('<p>Базовый лагерь уже отмечен сегодня.</p>');r.camp=today();r.days=[...new Set([...(r.days||[]),today()])];save();return dialog('<h2>Базовый лагерь</h2><p>Сегодня отмечен день отдыха. Стрик сохранён.</p>')}
-if(a==='delete')return dialog(`<h2>Удалить маршрут?</h2><p>Это действие необратимо.</p>${btn('Да, удалить','confirmdelete',id)}`);
-if(a==='confirmdelete'){let r=route();if(all(r).some(s=>s.id===db.focus))db.focus=null;db.routes=db.routes.filter(r=>r.id!==id);save();return go('home')}
-if(a==='share'){let r=route();dialog(`<h2>Карточка прогресса</h2><canvas id="preview" width="1080" height="1350"></canvas>${btn('Сохранить PNG','download',r.id)}`);drawCard(r,document.querySelector('#preview'));return}
-if(a==='download'){let c=document.querySelector('#preview');let link=document.createElement('a');link.download='summitlog.png';link.href=c.toDataURL();link.click();return}
+function setPage(next, id = null) {
+  if (waveCleanup) { waveCleanup(); waveCleanup = null; }
+  page = next;
+  selectedRoute = id;
+  modal = '';
+  notice = '';
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (page === 'home') telegram.hideBack?.();
+  else telegram.back(() => setPage('home'));
+  if (page === 'new') {
+    telegram.main('Создать маршрут', () => document.querySelector('#create-form')?.requestSubmit());
+  } else telegram.hideMain();
+}
+function render() {
+  const data = dashboard();
+  const currentRoute = route();
+  let content = '';
+  if (page === 'home') content = homeScreen(data);
+  else if (page === 'new') content = createScreen();
+  else if (page === 'routes') content = routesScreen();
+  else if (page === 'route' && currentRoute) content = routeScreen(currentRoute);
+  else if (page === 'packs') content = packsScreen();
+  else content = homeScreen(data);
+
+  app.innerHTML = `
+    <header class="topbar">
+      <div class="brand-mark">S</div><div class="brand-name">SUMMIT<span>LOG</span></div>
+      <div class="sync-state" title="${store.cloudReady ? 'Облако подключено' : 'Локальное сохранение'}"><i></i>${store.cloudReady ? 'SYNC' : 'LOCAL'}</div>
+    </header>
+    <main class="screen" key="${page}">${content}</main>
+    <nav class="tabbar">
+      ${[['home','⌂','Главная'],['new','＋','Создать'],['routes','↗','Маршруты'],['packs','▦','Паки']].map(([key,icon,label]) => `<button data-act="nav" data-id="${key}" class="${page === key || (page === 'route' && key === 'routes') ? 'active' : ''}"><span>${icon}</span>${label}</button>`).join('')}
+    </nav>
+    <div id="toast" role="status" aria-live="polite"></div>
+    ${modal}
+  `;
+  if (page === 'home') {
+    const canvas = document.querySelector('#home-wave');
+    waveCleanup = mountWave(canvas, data.activeRoute ? progress(data.activeRoute) : 0, !!data.focusedStep);
+  }
+  if (page === 'route') {
+    const canvas = document.querySelector('#route-wave');
+    waveCleanup = mountWave(canvas, currentRoute ? progress(currentRoute) : 0, false);
+  }
+  if (modal && cardState === 'rendering') renderCardPreview();
+  updateTimerDisplay();
+}
+
+function homeScreen(data) {
+  const active = data.activeRoute;
+  const focused = data.focusedStep;
+  const timer = timerData();
+  const total = data.steps.length;
+  const done = data.completed.length;
+  const next = focused || data.pending[0];
+  return `
+    <section class="intro">
+      <div class="eyebrow">ТВОЯ СИСТЕМА ДВИЖЕНИЯ</div>
+      <h1>Двигайся.<br><span>Фиксируй высоту.</span></h1>
+      <p class="subtle">Маленькие действия. Измеримый прогресс.</p>
+    </section>
+    <section class="progress-card">
+      <div class="card-top"><span>ОБЩИЙ ПРОГРЕСС</span><span>${String(done).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span></div>
+      <canvas id="home-wave" class="wave" aria-label="Волна прогресса"></canvas>
+      <div class="progress-bottom"><strong>${active ? progress(active) : 0}<small>%</small></strong><span>${active ? esc(active.name) : 'Создай первый маршрут'}</span></div>
+    </section>
+    <div class="metric-grid">
+      <div class="metric"><span>ТЕМП</span><strong>${data.pace}</strong><small>чекпоинта / день</small></div>
+      <div class="metric"><span>СТРИК</span><strong>${data.streak}<small>дн.</small></strong><small>текущая серия</small></div>
+      <div class="metric"><span>ДО ВЫСОТЫ</span><strong>${data.remainingToHeight}</strong><small>чекпоинтов</small></div>
+    </div>
+    <section class="section-block">
+      <div class="section-heading"><div><div class="eyebrow">14 ДНЕЙ</div><h2>Ритм активности</h2></div><span class="muted-label">ТЕПЛОКАРТА</span></div>
+      <div class="heatmap">${data.heatmap.map(day => `<div class="heat-cell ${day.active ? 'on' : ''}" title="${day.day}"></div>`).join('')}</div>
+      <div class="heat-legend"><span>14 дней назад</span><span>Сегодня</span></div>
+    </section>
+    <section class="section-block">
+      <div class="section-heading"><div><div class="eyebrow">СЛЕДУЮЩИЙ ШАГ</div><h2>Фокус</h2></div>${btn('Выбрать','focus-select','','text-button')}</div>
+      <div class="focus-pick">
+        ${next ? `<div class="focus-copy"><span class="eyebrow">${esc(next.route.name)}</span><strong>${esc(next.step.name)}</strong><small>${next.step.done ? 'Завершено' : 'Готов к выполнению'}</small></div>${btn('Открыть','open-route',next.route.id,'round-button')}` : `<div class="focus-copy"><strong>Пока нет активных шагов</strong><small>Создай маршрут и выбери чекпоинт.</small></div>${btn('Создать','nav','new','round-button')}`}
+      </div>
+    </section>
+    <section class="section-block hud-block">
+      <div class="section-heading"><div><div class="eyebrow">DEEP WORK</div><h2>Focus HUD</h2></div><span class="live-dot"></span></div>
+      <div class="hud">
+        <div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div>
+        <div class="timer-presets">${[15,25,50].map(value => btn(value + ' мин','preset',value,preset === value && !timer?.running ? 'selected' : '')).join('')}</div>
+        <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Завершить','timer-finish','','quiet-button') : ''}</div>
+        <p class="hud-note">${timer?.running ? 'Сессия идёт. Время автоматически попадёт в журнал.' : 'Длительность автоматически сохранится в журнал.'}</p>
+      </div>
+    </section>
+    <section class="section-block">
+      <div class="section-heading"><div><div class="eyebrow">RECENT ACTIVITY</div><h2>Журнал</h2></div><span class="muted-label">${data.journal.length} СОБЫТИЙ</span></div>
+      <div class="journal-list">${data.journal.length ? data.journal.map(item => `<div class="journal-item"><i class="${item.type === 'focus' ? 'journal-focus' : ''}"></i><div><strong>${esc(item.title)}</strong><small>${esc(item.detail || '')}</small></div><time>${item.at ? new Date(item.at).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}) : ''}</time></div>`).join('') : '<p class="empty-note">Здесь появятся закрытые чекпоинты и фокус-сессии.</p>'}</div>
+    </section>
+    <div class="bottom-spacer"></div>
+  `;
+}
+function createScreen() {
+  return `
+    <div class="eyebrow">НАЧНИ С МАРШРУТА</div><h1 class="page-title">Создать<br><span>свою высоту.</span></h1>
+    <p class="subtle">Раздели большую цель на понятные этапы. От 3 до 5 высот.</p>
+    <div class="template-grid">${templates.map(([name], index) => btn(esc(name),'template',index,'template-tile')).join('')}</div>
+    <form id="create-form" class="form-card">
+      <label>Название маршрута<input name="name" maxlength="70" required placeholder="Например, запустить продукт"></label>
+      <label>Высоты <span>по одной на строку</span><textarea name="levels" rows="5" required placeholder="Фундамент&#10;Сборка&#10;Запуск"></textarea></label>
+      <p class="form-error">${esc(notice)}</p><button class="primary-button full">Создать маршрут <span>↗</span></button>
+    </form>
+  `;
+}
+function routesScreen() {
+  const routes = store.state.routes;
+  return `
+    <div class="eyebrow">ВСЕ ТВОИ НАПРАВЛЕНИЯ</div><h1 class="page-title">Маршруты<span class="title-count">${String(routes.length).padStart(2,'0')}</span></h1>
+    ${routes.length ? routes.map(item => `
+      <button class="route-tile" data-act="open-route" data-id="${item.id}">
+        <div class="route-tile-top"><span class="eyebrow">ROUTE / ${String(item.levels.length).padStart(2,'0')} HEIGHTS</span><span>${progress(item)}%</span></div>
+        <strong>${esc(item.name)}</strong><div class="route-line"><i style="width:${progress(item)}%"></i></div>
+        <div class="route-meta"><span>${allSteps(item).filter(step => step.done).length} / ${allSteps(item).length} чекпоинтов</span><span>Стрик ${streakFor(item)} дн. ↗</span></div>
+      </button>`).join('') : `<div class="empty-state"><div class="empty-symbol">↗</div><h2>Маршрут ещё не создан</h2><p>Определи направление и преврати цель в последовательность высот.</p>${btn('Создать первый маршрут','nav','new','primary-button')}</div>`}
+  `;
+}
+function routeScreen(item) {
+  const steps = allSteps(item);
+  const completed = steps.filter(step => step.done).length;
+  const nextLevel = item.levels.find(level => level.steps.some(step => !step.done));
+  return `
+    <button class="back-link" data-act="nav" data-id="routes">← Все маршруты</button>
+    <div class="eyebrow">ROUTE DETAIL / ${progress(item)}% COMPLETE</div><h1 class="page-title route-title">${esc(item.name)}</h1>
+    <section class="route-hero"><canvas id="route-wave" class="wave"></canvas><div class="route-hero-foot"><strong>${progress(item)}<small>%</small></strong><span>${completed} из ${steps.length} чекпоинтов</span></div></section>
+    <div class="metric-grid compact">
+      <div class="metric"><span>ТЕМП</span><strong>${dashboard().pace}</strong><small>в день</small></div>
+      <div class="metric"><span>СТРИК</span><strong>${streakFor(item)}<small>дн.</small></strong><small>подряд</small></div>
+      <div class="metric"><span>ДО ВЫСОТЫ</span><strong>${nextLevel ? nextLevel.steps.filter(step => !step.done).length : 0}</strong><small>осталось</small></div>
+    </div>
+    <div class="section-heading route-section-heading"><div><div class="eyebrow">THE ASCENT</div><h2>Высоты и чекпоинты</h2></div><span class="muted-label">${item.levels.length} УРОВНЯ</span></div>
+    ${item.levels.map((level,index) => {
+      const count = level.steps.filter(step => step.done).length;
+      const ratio = level.steps.length ? count / level.steps.length * 100 : 0;
+      return `<section class="height-card"><div class="height-head"><div><span class="eyebrow">HEIGHT 0${index+1}</span><h2>${esc(level.name)}</h2></div><span class="height-percent">${Math.round(ratio)}%</span></div><div class="route-line"><i style="width:${ratio}%"></i></div>
+        ${level.steps.map(step => `<div class="checkpoint ${step.done ? 'completed' : ''}"><button class="check-button" data-act="done" data-id="${step.id}" aria-label="${step.done ? 'Отменить выполнение' : 'Завершить чекпоинт'}">${step.done ? '✓' : ''}</button><div class="checkpoint-copy"><strong>${esc(step.name)}</strong><small>${esc(step.difficulty || 'Средняя')}${step.done && step.date ? ' · ' + step.date : ''}</small></div>${!step.done ? btn('Фокус','focus-step',step.id,'checkpoint-focus') : '<span class="done-label">DONE</span>'}</div>`).join('')}
+        ${btn('+ Добавить чекпоинт','add-step',index,'add-checkpoint')}
+      </section>`;
+    }).join('')}
+    <div class="route-footer-actions">${btn('Экспорт карточки','share',item.id,'quiet-button')}${btn('Удалить маршрут','delete-route',item.id,'danger-button')}</div>
+  `;
+}
+function packsScreen() {
+  return `
+    <div class="eyebrow">SUMMITLOG EXTRAS</div><h1 class="page-title">Паки<span class="title-count">✳</span></h1>
+    <p class="subtle">Дополнительные наборы маршрутов и оформления. Покупки доступны через Telegram Stars.</p>
+    <div class="pack-card"><div class="pack-visual">01<span>MONO</span></div><div class="eyebrow">VISUAL SYSTEM</div><h2>Монохромный пак</h2><p>Минималистичные карточки и дополнительные варианты визуализации.</p><div class="pack-bottom"><strong>50 <small>STARS</small></strong>${btn('Открыть','buy','mono_pack','quiet-button')}</div></div>
+    <div class="pack-card"><div class="pack-visual pack-alt">02<span>SEASON</span></div><div class="eyebrow">ROUTE COLLECTION</div><h2>Сезонный маршрут</h2><p>Готовая структура для долгосрочной цели с несколькими этапами.</p><div class="pack-bottom"><strong>100 <small>STARS</small></strong>${btn('Открыть','buy','season_route','quiet-button')}</div></div>
+  `;
+}
+
+function showModal(html) {
+  modal = `<div class="modal-backdrop" data-act="modal-backdrop"><section class="modal-panel">${html}${btn('Закрыть','close-modal','','modal-close')}</section></div>`;
+  render();
+}
+async function renderCardPreview() {
+  const target = cardRouteId;
+  const canvas = document.querySelector('#export-canvas');
+  const status = document.querySelector('#export-status');
+  if (!canvas || !target) return;
+  cardState = 'rendering';
+  if (status) status.textContent = 'Подготавливаем карточку…';
+  try {
+    const item = routeById(target);
+    if (!item) throw new Error('Маршрут не найден');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await renderProgressCard(item, canvas, 'triptych');
+    cardState = 'ready';
+    const currentStatus = document.querySelector('#export-status');
+    if (currentStatus) currentStatus.textContent = 'Предпросмотр готов';
+    document.querySelector('#export-actions')?.classList.remove('disabled');
+  } catch {
+    cardState = 'error';
+    const currentStatus = document.querySelector('#export-status');
+    if (currentStatus) currentStatus.textContent = 'Не удалось собрать карточку';
+    document.querySelector('#export-actions')?.classList.add('disabled');
+    const retry = document.querySelector('#export-retry');
+    if (retry) retry.hidden = false;
+  }
+}
+function openExport(id) {
+  cardRouteId = id;
+  cardState = 'idle';
+  showModal(`
+    <div class="eyebrow">EXPORT / LOCAL RENDER</div><h2>Карточка прогресса</h2>
+    <div class="export-state"><i></i><span id="export-status">Ожидание рендера</span></div>
+    <canvas id="export-canvas" width="1080" height="1350"></canvas>
+    <div id="export-actions" class="export-actions disabled">${btn('Сохранить PNG','download-card',id,'primary-button full')}</div>
+    <button id="export-retry" class="quiet-button full" data-act="retry-card" hidden>Повторить рендер</button>
+  `);
+  cardState = 'rendering';
+  renderCardPreview();
+}
+function startFocus() {
+  let timer = timerData();
+  if (!timer) timer = { durationMs: preset * 60000, remainingMs: preset * 60000, running: false, stepId: store.state.focus };
+  if (timer.running) return;
+  timer.running = true;
+  timer.startedAt = Date.now();
+  store.state.focusTimer = timer;
+  store.save();
+  updateTimerDisplay();
+  notify('Фокус-сессия началась');
+}
+function pauseFocus() {
+  const timer = timerData();
+  if (!timer?.running) return;
+  timer.remainingMs = timerRemaining(timer);
+  timer.running = false;
+  delete timer.startedAt;
+  store.state.focusTimer = timer;
+  store.save();
+  updateTimerDisplay();
+}
+function finishFocus(completed = false) {
+  const timer = timerData();
+  if (!timer) return;
+  const elapsed = Math.max(0, Math.round((timer.durationMs - timerRemaining(timer)) / 1000));
+  pauseFocus();
+  store.logFocus(elapsed, timer.stepId);
+  store.state.focusTimer = null;
+  store.save();
+  if (completed) notify('Фокус-сессия завершена. Время записано в журнал.');
+  else notify('Сессия сохранена в журнал.');
+  render();
+}
+function updateTimerDisplay() {
+  const node = document.querySelector('#timer-face');
+  const timer = timerData();
+  if (node) node.textContent = fmtClock(timer ? timerRemaining(timer) : preset * 60000);
+}
+function timerTick() {
+  const timer = timerData();
+  if (!timer?.running) return;
+  const remaining = timerRemaining(timer);
+  updateTimerDisplay();
+  if (remaining <= 0) finishFocus(true);
+  else if (Date.now() - lastTick > 15000) {
+    lastTick = Date.now();
+    store.state.focusTimer.remainingMs = remaining;
+    store.state.focusTimer.startedAt = Date.now();
+    store.save();
+  }
+}
+timerInterval = setInterval(timerTick, 500);
+
+function toggleStep(id) {
+  for (const item of store.state.routes) {
+    const step = allSteps(item).find(candidate => candidate.id === id);
+    if (!step) continue;
+    step.done = !step.done;
+    if (step.done) {
+      step.date = today();
+      item.days = [...new Set([...(item.days || []), today()])];
+      store.addJournal({ type: 'done', title: step.name, detail: item.name });
+      if (store.state.focus === id) store.state.focus = null;
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+      notify('Чекпоинт закрыт');
+    } else {
+      const date = step.date;
+      delete step.date;
+      if (!allSteps(item).some(candidate => candidate.done && candidate.date === date)) item.days = (item.days || []).filter(day => day !== date);
+      notify('Чекпоинт возвращён в маршрут');
+    }
+    store.save();
+    render();
+    return;
+  }
+}
+function findStep(id) {
+  for (const item of store.state.routes) {
+    const step = allSteps(item).find(candidate => candidate.id === id);
+    if (step) return { route: item, step };
+  }
+}
+function createRoute(name, levels) {
+  const item = { id: uid(), name, levels: levels.map(label => ({ name: label, steps: [{ id: uid(), name: label, done: false, difficulty: 'Средняя' }] })), days: [] };
+  store.state.routes.push(item);
+  store.save();
+  setPage('route', item.id);
+}
+function focusSelect() {
+  const pending = dashboard().pending;
+  showModal(`<div class="eyebrow">FOCUS TARGET</div><h2>Выбери чекпоинт</h2>${pending.length ? pending.map(({ route: item, step }) => btn(`<span>${esc(item.name)}</span><strong>${esc(step.name)}</strong>`,'set-focus',step.id,'focus-option')).join('') : '<p class="empty-note">Нет открытых чекпоинтов. Создай маршрут.</p>'}`);
+}
+
+app.addEventListener('submit', event => {
+  event.preventDefault();
+  if (event.target.id === 'create-form') {
+    const form = new FormData(event.target);
+    const levels = String(form.get('levels')).split('\n').map(line => line.trim()).filter(Boolean);
+    const name = String(form.get('name')).trim();
+    if (levels.length < 3 || levels.length > 5) {
+      notice = 'Добавь от 3 до 5 высот.';
+      const error = document.querySelector('.form-error');
+      if (error) error.textContent = notice;
+      return;
+    }
+    createRoute(name, levels);
+  }
+  if (event.target.id === 'step-form') {
+    const form = new FormData(event.target);
+    const item = route();
+    const index = Number(form.get('level'));
+    item.levels[index].steps.push({ id: uid(), name: String(form.get('name')).trim(), difficulty: String(form.get('difficulty')), done: false });
+    store.save();
+    modal = '';
+    render();
+    notify('Чекпоинт добавлен');
+  }
 });
-function drawCard(r,c){
-const ctx=c.getContext('2d');ctx.fillStyle='#f3f3f1';ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#111';ctx.font='bold 62px sans-serif';ctx.fillText('SummitLog',70,100);ctx.font='bold 48px sans-serif';ctx.fillText(r.name.slice(0,32),70,210);
-for(let i=0;i<3;i++){ctx.fillStyle=i===1?'#333':'#111';ctx.fillRect(70+i*320,300,300,620);ctx.strokeStyle='#f3f3f1';ctx.lineWidth=5;for(let j=0;j<5;j++){ctx.beginPath();ctx.moveTo(85+i*320,820+j*15);ctx.lineTo(210+i*320,480+j*20);ctx.lineTo(355+i*320,820+j*15);ctx.stroke()}}
-ctx.fillStyle='#111';ctx.font='bold 80px sans-serif';ctx.fillText(pct(r)+'%',70,1080);ctx.font='36px sans-serif';ctx.fillText('Высота · '+r.levels.filter(l=>l.steps.every(s=>s.done)).length+'/'+r.levels.length,70,1160);
+
+app.addEventListener('click', async event => {
+  const button = event.target.closest('[data-act]');
+  if (!button) return;
+  const action = button.dataset.act;
+  const id = button.dataset.id;
+  if (action === 'nav') return setPage(id);
+  if (action === 'open-route') return setPage('route', id);
+  if (action === 'template') {
+    const [name, levels] = templates[Number(id)];
+    document.querySelector('[name="name"]').value = name;
+    document.querySelector('[name="levels"]').value = levels.join('\n');
+    return;
+  }
+  if (action === 'done') return toggleStep(id);
+  if (action === 'focus-select') return focusSelect();
+  if (action === 'set-focus') {
+    store.state.focus = id;
+    store.save();
+    modal = '';
+    render();
+    return notify('Фокус обновлён');
+  }
+  if (action === 'focus-step') {
+    store.state.focus = id;
+    store.save();
+    setPage('home');
+    return notify('Чекпоинт добавлен в фокус');
+  }
+  if (action === 'preset') {
+    if (timerData()?.running) return;
+    preset = Number(id);
+    store.state.focusTimer = { durationMs: preset * 60000, remainingMs: preset * 60000, running: false, stepId: store.state.focus };
+    store.save();
+    return updateTimerDisplay();
+  }
+  if (action === 'timer-start') return startFocus();
+  if (action === 'timer-pause') return pauseFocus();
+  if (action === 'timer-finish') return finishFocus(false);
+  if (action === 'add-step') {
+    showModal(`<div class="eyebrow">NEW CHECKPOINT</div><h2>Добавить чекпоинт</h2><form id="step-form"><input type="hidden" name="level" value="${Number(id)}"><label>Название<input name="name" maxlength="70" required placeholder="Следующий шаг"></label><label>Сложность<select name="difficulty"><option>Лёгкая</option><option selected>Средняя</option><option>Сложная</option></select></label><button class="primary-button full">Добавить</button></form>`);
+    return;
+  }
+  if (action === 'share') return openExport(id);
+  if (action === 'retry-card') { cardState = 'rendering'; const status = document.querySelector('#export-status'); if (status) status.textContent = 'Повторная сборка…'; return renderCardPreview(); }
+  if (action === 'download-card') {
+    if (cardState !== 'ready') return;
+    try { await exportPng(document.querySelector('#export-canvas'), 'summitlog-' + Date.now() + '.png'); notify('PNG подготовлен'); }
+    catch { notify('Не удалось сохранить PNG'); }
+    return;
+  }
+  if (action === 'close-modal' || action === 'modal-backdrop' && event.target === button) { modal = ''; render(); return; }
+  if (action === 'delete-route') {
+    showModal(`<div class="eyebrow">CONFIRM ACTION</div><h2>Удалить маршрут?</h2><p class="subtle">Все его чекпоинты и история будут удалены.</p>${btn('Да, удалить','confirm-delete',id,'danger-button full')}`);
+    return;
+  }
+  if (action === 'confirm-delete') {
+    store.state.routes = store.state.routes.filter(item => item.id !== id);
+    if (!findStep(store.state.focus)) store.state.focus = null;
+    store.save();
+    setPage('routes');
+    return notify('Маршрут удалён');
+  }
+  if (action === 'buy') {
+    if (!store.cloudReady || !tg?.openInvoice) return notify('Открой приложение через Telegram для покупки');
+    try {
+      const { link } = await store.request('invoice', { sku: id });
+      tg.openInvoice(link, async status => {
+        if (status === 'paid') { await store.initCloud(); notify('Покупка обрабатывается'); }
+      });
+    } catch { notify('Не удалось открыть счёт'); }
+  }
+});
+
+function onDataChange() {
+  if (page === 'route' && !route()) setPage('routes');
+  else render();
 }
+window.addEventListener('summit:data-changed', onDataChange);
+window.addEventListener('summit:cloud-ready', () => { render(); notify('Облачная синхронизация подключена'); });
+window.addEventListener('summit:sync-conflict', () => notify('Конфликт синхронизации. Локальная копия сохранена.'));
+window.addEventListener('summit:sync-error', () => notify('Нет связи с облаком. Данные сохранены на устройстве.'));
+window.addEventListener('summit:offline', () => notify('Офлайн-режим: данные сохраняются локально.'));
+window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); clearInterval(timerInterval); });
+
 render();
-initCloud();
+store.initCloud();
