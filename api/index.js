@@ -147,6 +147,13 @@ export default async function handler(req,res){
  const ent=await db('summit_entitlements?telegram_id=eq.'+id);
  return res.json({user:{id:u.id,first_name:u.first_name},state:rows[0]?.state??null,revision:rows[0]?.revision??0,entitlements:ent.map(x=>x.sku)});
  }
+ if(b.action==='timezone'){
+ const offset=Number(b.timezoneOffset);
+ if(!Number.isInteger(offset)||offset< -720||offset>840)return res.status(400).json({error:'invalid timezone'});
+ let rows=await db('summit_reminders?telegram_id=eq.'+id,'PATCH',{timezone_offset:offset,updated_at:new Date().toISOString()});
+ if(!rows?.length)rows=await db('summit_reminders','POST',{telegram_id:id,timezone_offset:offset});
+ return res.json({ok:true});
+ }
  if(b.action==='save'){
  if(!b.state||!Array.isArray(b.state.routes)||JSON.stringify(b.state).length>500000||!Number.isSafeInteger(b.revision))return res.status(400).json({error:'invalid'});
  let rows;
