@@ -4,6 +4,7 @@ import { setupTelegram } from './core/telegram.js';
 import { mountWave } from './core/wave.js';
 import { renderProgressCard, exportPng } from './core/export.js';
 import { checkpointFeedback, timerFeedback, tabFeedback, routeCompleteFeedback } from './core/feedback.js';
+import { mountPeakScene, exportPeakPoster } from './core/peak.js';
 
 const telegram = setupTelegram();
 const tg = telegram.tg;
@@ -26,6 +27,7 @@ let modal = '';
 let cardState = 'idle';
 let cardRouteId = null;
 let waveCleanup = null;
+let peakCleanup = null;
 let toastTimer;
 let notice = '';
 let preset = 25;
@@ -76,6 +78,7 @@ function setPage(next, id = null) {
   } else telegram.hideMain();
 }
 function render() {
+  if (peakCleanup) { peakCleanup(); peakCleanup = null; }
   document.documentElement.classList.toggle('theme-dark', store.state.theme === 'dark');
   const data = dashboard();
   const currentRoute = route();
@@ -100,6 +103,18 @@ function render() {
     ${modal}
   `;
   if (page === 'home') {
+    const peak = document.querySelector('#peak-scene');
+    if (peak) {
+      const active = data.activeRoute;
+      peakCleanup = mountPeakScene(peak, {
+        progress: active ? progress(active) : 0,
+        checkpoints: allSteps(active).map(step => ({ id: step.id, completed: !!step.done })),
+        streak: data.streak,
+        mode: timerData()?.running ? 'focus' : 'ambient',
+        quality: 'lite',
+        routeName: active?.name || 'Мой маршрут'
+      });
+    }
     const canvas = document.querySelector('#home-wave');
     if (canvas) waveCleanup = mountWave(canvas, data.activeRoute ? progress(data.activeRoute) : 0, !!data.focusedStep);
   }
@@ -165,6 +180,10 @@ function homeScreen(data) {
       <div class="eyebrow">ТВОЯ СИСТЕМА ДВИЖЕНИЯ</div>
       <h1>Двигайся.<br><span>Фиксируй высоту.</span></h1>
       <p class="subtle">Маленькие действия. Измеримый прогресс.</p>
+    </section>
+    <section class="peak-stage">
+      <div id="peak-scene" class="peak-scene" aria-label="Ночное восхождение"></div>
+      <div class="peak-overlay"><span>05 · 3D PEAK</span><button type="button" data-act="share-peak">Поделиться вершиной ↗</button></div>
     </section>
     <section class="progress-card">
       <div class="card-top"><span>ЧЕКПОИНТЫ · ${String(done).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span><span>НАКОПЛЕНО</span></div>
@@ -503,6 +522,7 @@ app.addEventListener('click', async event => {
   if (!button) return;
   const action = button.dataset.act;
   const id = button.dataset.id;
+  if (action === 'share-peak') { const peak=document.querySelector('#peak-scene'); if(!peak?.__summitPeakShare)return notify('Сцена ещё загружается'); try { await peak.__summitPeakShare(); } catch { notify('Не удалось подготовить постер'); } return; }
   if (action === 'sync-info') return showModal(`
     <div class="eyebrow">ХРАНЕНИЕ ДАННЫХ</div><h2>${store.cloudReady ? 'Облачная синхронизация' : 'Локальная копия'}</h2>
     <p class="subtle">${store.cloudReady ? 'Маршруты синхронизируются с защищённым профилем Telegram.' : 'Данные пока хранятся на этом устройстве. Сохрани резервную копию перед очисткой кэша или переносом на другое устройство.'}</p>
