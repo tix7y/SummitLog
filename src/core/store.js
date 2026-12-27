@@ -154,9 +154,11 @@ export function selectDashboard(state) {
   const focusedStep = steps.find(item => item.step.id === state.focus) || null;
   const nextLevel = activeRoute?.levels?.find(level => (level.steps || []).some(step => !step.done));
   const remainingToHeight = nextLevel ? nextLevel.steps.filter(step => !step.done).length : 0;
-  const journal = [
-    ...(state.journal || []),
-    ...completed.map(({ route, step }) => ({ id: 'done-' + step.id, type: 'done', at: step.date || '', title: step.name, detail: route.name }))
-  ].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 8);
+  const savedJournal = state.journal || [];
+  const legacyCompletions = completed
+    .filter(({ route, step }) => !savedJournal.some(entry => entry.type === 'done' && entry.title === step.name && entry.detail === route.name))
+    .map(({ route, step }) => ({ id: 'done-' + step.id, type: 'done', at: step.date || '', title: step.name, detail: route.name }));
+  const journal = [...savedJournal, ...legacyCompletions]
+    .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 8);
   return { routes, activeRoute, steps, completed, pending, pace, streak: activeRoute ? streakFor(activeRoute) : 0, heatmap: last14, focusedStep, remainingToHeight, journal, focusLogs };
 }
