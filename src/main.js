@@ -3,7 +3,7 @@ import { createStore, allSteps, progress, selectDashboard, formatDuration, strea
 import { setupTelegram } from './core/telegram.js';
 import { mountWave } from './core/wave.js';
 import { renderProgressCard, exportPng } from './core/export.js';
-import { checkpointFeedback, timerFeedback, tabFeedback, routeCompleteFeedback } from './core/feedback.js';
+import { checkpointFeedback, timerFeedback, tabFeedback, routeCompleteFeedback, startAmbientWind } from './core/feedback.js';
 import { mountPeakScene } from './core/peak.js';
 
 const telegram = setupTelegram();
@@ -28,6 +28,8 @@ let cardState = 'idle';
 let cardRouteId = null;
 let waveCleanup = null;
 let peakCleanup = null;
+let windCleanup = null;
+let audioUnlocked = false;
 let toastTimer;
 let notice = '';
 let preset = 25;
@@ -414,7 +416,10 @@ function timerTick() {
   // Remaining time is derived from targetEndTime; interval throttling cannot make the timer drift.
 }
 timerInterval = setInterval(timerTick, 500);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) timerTick(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { timerTick(); if (audioUnlocked && !windCleanup) windCleanup = startAmbientWind(dashboard().streak); }
+  else if (windCleanup) { windCleanup(); windCleanup = null; }
+});
 window.addEventListener('pageshow', timerTick);
 
 function toggleStep(id) {
@@ -519,6 +524,7 @@ app.addEventListener('submit', event => {
 });
 
 app.addEventListener('click', async event => {
+  if (!audioUnlocked) { audioUnlocked = true; windCleanup = startAmbientWind(dashboard().streak); }
   const button = event.target.closest('[data-act]');
   if (!button) return;
   const action = button.dataset.act;
@@ -636,7 +642,7 @@ window.addEventListener('summit:cloud-ready', () => { render(); notify('Обла
 window.addEventListener('summit:sync-conflict', () => notify('Конфликт синхронизации. Локальная копия сохранена.'));
 window.addEventListener('summit:sync-error', () => { const s=document.querySelector('.sync-state'); if(s) s.title='Ошибка синхронизации. Данные сохранены локально.'; });
 window.addEventListener('summit:offline', () => { const status=document.querySelector('.sync-state'); if(status) status.title='Офлайн: данные сохраняются локально'; });
-window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); clearInterval(timerInterval); });
+window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); if (peakCleanup) peakCleanup(); if (windCleanup) windCleanup(); clearInterval(timerInterval); });
 
 render();
 store.initCloud();
