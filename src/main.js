@@ -174,8 +174,9 @@ function homeScreen(data) {
 
     <section class="section-block">
       <div class="section-heading"><div><div class="eyebrow">14 ДНЕЙ</div><h2>Ритм активности</h2></div><span class="muted-label">ТЕПЛОКАРТА</span></div>
-      <div class="heatmap">${data.heatmap.map(day => `<div class="heat-cell ${day.active ? 'on' : ''}" title="${day.day}"></div>`).join('')}</div>
+      <div class="heatmap">${data.heatmap.map(day => `<button class="heat-cell ${day.active ? 'on' : ''} ${selectedHeatDay===day.day?'selected':''}" data-act="heat-day" data-id="${day.day}" title="${day.day}"></button>`).join('')}</div>
       <div class="heat-legend"><span>14 дней назад</span><span>Сегодня</span></div>
+      ${selectedHeatDay ? (()=>{const day=data.heatmap.find(d=>d.day===selectedHeatDay);return day?'<div class="heat-detail"><strong>'+new Date(day.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'})+'</strong><span>'+day.checkpointCount+' чекпоинтов · '+day.focusMinutes+' мин фокуса</span></div>':''})() : ''}
     </section>
     <section class="section-block">
       <div class="section-heading"><div><div class="eyebrow">СЛЕДУЮЩИЙ ШАГ</div><h2>Фокус</h2></div>${btn('Выбрать','focus-select','','text-button')}</div>
