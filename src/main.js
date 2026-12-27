@@ -84,7 +84,7 @@ function render() {
 
   app.innerHTML = `
     <header class="topbar">
-      <img class="brand-mark" src="/logo.svg?v=20261227-compass-2" alt="SummitLog — компас и горы"><div class="brand-name">SummitLog</div>
+      <img class="brand-mark" src="/logo.svg?v=20261227-compass-3" alt="SummitLog — компас и горы"><div class="brand-name">SummitLog</div>
       <button class="sync-state" data-act="sync-info" title="Нажми для статуса синхронизации"><i></i>${store.cloudReady ? 'SYNC' : 'LOCAL'}</button>
     </header>
     <main class="screen" key="${page}">${content}</main>
