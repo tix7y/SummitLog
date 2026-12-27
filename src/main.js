@@ -49,7 +49,12 @@ if(a==='add')return dialog(`<h2>Новый чекпоинт</h2><form id="stepfo
 if(a==='camp'){let r=route();if(r.camp===today())return dialog('<p>Базовый лагерь уже отмечен сегодня.</p>');r.camp=today();r.days=[...new Set([...(r.days||[]),today()])];save();return dialog('<h2>Базовый лагерь</h2><p>Сегодня отмечен день отдыха. Стрик сохранён.</p>')}
 if(a==='delete')return dialog(`<h2>Удалить маршрут?</h2><p>Это действие необратимо.</p>${btn('Да, удалить','confirmdelete',id)}`);
 if(a==='confirmdelete'){let r=route();if(all(r).some(s=>s.id===db.focus))db.focus=null;db.routes=db.routes.filter(r=>r.id!==id);save();return go('home')}
-if(a==='share'){let r=route();return dialog(`<h2>Карточка прогресса</h2><canvas id="preview" width="1080" height="1350"></canvas>${btn('Сохранить PNG','download',r.id)}`)}
-if(a==='download'){let r=route(),c=document.querySelector('#preview'),ctx=c.getContext('2d');ctx.fillStyle='#f3f3f1';ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#111';ctx.font='bold 62px sans-serif';ctx.fillText('SummitLog',70,100);ctx.font='bold 48px sans-serif';ctx.fillText(r.name.slice(0,32),70,210);for(let i=0;i<3;i++){ctx.fillStyle=i===1?'#333':'#111';ctx.fillRect(70+i*320,300,300,620);ctx.strokeStyle='#f3f3f1';ctx.lineWidth=5;for(let j=0;j<5;j++){ctx.beginPath();ctx.moveTo(85+i*320,820+j*15);ctx.lineTo(210+i*320,480+j*20);ctx.lineTo(355+i*320,820+j*15);ctx.stroke()}}ctx.fillStyle='#111';ctx.font='bold 80px sans-serif';ctx.fillText(pct(r)+'%',70,1080);ctx.font='36px sans-serif';ctx.fillText('Высота · '+r.levels.filter(l=>l.steps.every(s=>s.done)).length+'/'+r.levels.length,70,1160);let link=document.createElement('a');link.download='summitlog.png';link.href=c.toDataURL();link.click();return}
+if(a==='share'){let r=route();dialog(`<h2>Карточка прогресса</h2><canvas id="preview" width="1080" height="1350"></canvas>${btn('Сохранить PNG','download',r.id)}`);drawCard(r,document.querySelector('#preview'));return}
+if(a==='download'){let c=document.querySelector('#preview');let link=document.createElement('a');link.download='summitlog.png';link.href=c.toDataURL();link.click();return}
 });
+function drawCard(r,c){
+const ctx=c.getContext('2d');ctx.fillStyle='#f3f3f1';ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#111';ctx.font='bold 62px sans-serif';ctx.fillText('SummitLog',70,100);ctx.font='bold 48px sans-serif';ctx.fillText(r.name.slice(0,32),70,210);
+for(let i=0;i<3;i++){ctx.fillStyle=i===1?'#333':'#111';ctx.fillRect(70+i*320,300,300,620);ctx.strokeStyle='#f3f3f1';ctx.lineWidth=5;for(let j=0;j<5;j++){ctx.beginPath();ctx.moveTo(85+i*320,820+j*15);ctx.lineTo(210+i*320,480+j*20);ctx.lineTo(355+i*320,820+j*15);ctx.stroke()}}
+ctx.fillStyle='#111';ctx.font='bold 80px sans-serif';ctx.fillText(pct(r)+'%',70,1080);ctx.font='36px sans-serif';ctx.fillText('Высота · '+r.levels.filter(l=>l.steps.every(s=>s.done)).length+'/'+r.levels.length,70,1160);
+}
 render();
