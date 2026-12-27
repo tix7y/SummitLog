@@ -1,12 +1,18 @@
 import './style.css';
 const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); if(tg){const syncTheme=()=>{document.documentElement.dataset.tgTheme=tg.colorScheme||'light';};syncTheme();tg.onEvent('themeChanged',syncTheme);} if(tg){document.documentElement.style.setProperty('--tg-height', (tg.viewportStableHeight || window.innerHeight)+'px');tg.onEvent('viewportChanged',()=>document.documentElement.style.setProperty('--tg-height',(tg.viewportStableHeight || window.innerHeight)+'px'));}
 const app=document.querySelector('#app');
-const key='summitlog-v1'; let db;
+const key='summitlog-v1'+(tg?.initDataUnsafe?.user?.id ? '-'+tg.initDataUnsafe.user.id : ''); let db;
 try{db=JSON.parse(localStorage.getItem(key))||{routes:[],focus:null}}catch{db={routes:[],focus:null}}
 let page='home', selected=null, modal='', draft=null, notice='';
 const uid=()=>crypto.randomUUID?.()||Date.now()+'-'+Math.random();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const save=()=>localStorage.setItem(key,JSON.stringify(db));
+let revision=0, cloudReady=false, dirty=false, timer, busy=false, blocked=false;
+const save=()=>{localStorage.setItem(key,JSON.stringify(db));dirty=true;localStorage.setItem(key+'-dirty','1');scheduleSync()};
+async function request(action,extra={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,initData:tg?.initData,...extra})});if(!r.ok)throw Error(String(r.status));return r.json()}
+function scheduleSync(){if(cloudReady&&!blocked){clearTimeout(timer);timer=setTimeout(sync,500)}}
+async function sync(){if(!cloudReady||!dirty||busy||blocked)return;busy=true;const snapshot=JSON.stringify(db);try{const result=await request('save',{state:JSON.parse(snapshot),revision});revision=result.revision;if(JSON.stringify(db)===snapshot){dirty=false;localStorage.removeItem(key+'-dirty');localStorage.setItem(key+'-rev',String(revision))}else{localStorage.setItem(key+'-rev',String(revision));scheduleSync()}}catch(e){if(e.message==='409'){blocked=true;alert('Конфликт версий. Локальные данные сохранены; синхронизация остановлена.')} }finally{busy=false;if(dirty&&!blocked&&navigator.onLine)scheduleSync()}}
+async function initCloud(){if(!tg?.initData)return;try{const data=await request('load');dirty=localStorage.getItem(key+'-dirty')==='1';const oldRev=Number(localStorage.getItem(key+'-rev')||0);if(dirty&&data.revision!==oldRev){blocked=true;alert('Есть несинхронизированные изменения и новая облачная версия. Локальная копия сохранена.');return}revision=data.revision;if(!dirty&&data.state){db=data.state;localStorage.setItem(key,JSON.stringify(db));render()}else if(!data.state&&db.routes.length){dirty=true;localStorage.setItem(key+'-dirty','1')}localStorage.setItem(key+'-rev',String(revision));cloudReady=true;window.summitEntitlements=data.entitlements;scheduleSync()}catch{}}
+window.addEventListener('online',scheduleSync);
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const templates=[['Учёба',['Основа','Практика','Закрепление']],['Физформа',['Подготовка','Регулярность','Результат']],['Накопления',['План','Накопление','Цель']],['Личный проект',['Идея','Первая версия','Запуск']]];
 const mountain=(cls='')=>`<svg class="${cls}" viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M-20 155L76 64 115 98 202 15 258 78 294 49 430 160"/><path d="M-20 166L76 76 115 110 202 29 258 90 294 62 430 172"/><path d="M-20 177L76 89 115 122 202 43 258 102 294 75 430 184"/><path d="M-20 188L76 102 115 134 202 57 258 114 294 88 430 196"/><path d="M-20 199L76 115 115 146 202 71 258 126 294 101 430 208"/><path d="M-20 210L76 128 115 158 202 85 258 138 294 114 430 220"/></g></svg>`;
@@ -58,3 +64,4 @@ for(let i=0;i<3;i++){ctx.fillStyle=i===1?'#333':'#111';ctx.fillRect(70+i*320,300
 ctx.fillStyle='#111';ctx.font='bold 80px sans-serif';ctx.fillText(pct(r)+'%',70,1080);ctx.font='36px sans-serif';ctx.fillText('Высота · '+r.levels.filter(l=>l.steps.every(s=>s.done)).length+'/'+r.levels.length,70,1160);
 }
 render();
+initCloud();
