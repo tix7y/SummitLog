@@ -33,11 +33,11 @@ function nextStep(state) {
   }
   return null;
 }
-function activeToday(state, day) {
+function activeToday(state, day, offset) {
   const done = (state?.routes || []).some(route =>
     (route.levels || []).some(level => (level.steps || []).some(step => step.done && step.date === day))
   );
-  const focus = (state?.focusLogs || []).some(log => String(log.at || '').slice(0, 10) === day);
+  const focus = (state?.focusLogs || []).some(log => { const at = new Date(log.at || '').getTime(); return Number.isFinite(at) && new Date(at + offset * 60000).toISOString().slice(0, 10) === day; });
   return done || focus;
 }
 export default async function handler(req, res) {
@@ -52,12 +52,12 @@ export default async function handler(req, res) {
     let sent = 0, skipped = 0;
     for (const setting of settings) {
       const local = localParts(now, Number(setting.timezone_offset) || 0);
-      if (local.time !== setting.reminder_time || setting.last_sent_date === local.date) { skipped++; continue; }
+      if (local.time.slice(0, 2) !== String(setting.reminder_time).slice(0, 2) || setting.last_sent_date === local.date) { skipped++; continue; }
       const profileResponse = await api('summit_profiles?telegram_id=eq.' + encodeURIComponent(setting.telegram_id) + '&select=state');
       if (!profileResponse.ok) throw new Error('Could not load user profile');
       const profiles = await profileResponse.json();
       const state = profiles[0]?.state;
-      if (!state || activeToday(state, local.date)) { skipped++; continue; }
+      if (!state || activeToday(state, local.date, Number(setting.timezone_offset) || 0)) { skipped++; continue; }
       const target = nextStep(state);
       if (!target) { skipped++; continue; }
       const streak = (state.routes || []).reduce((best, route) => Math.max(best, (route.days || []).length), 0);
