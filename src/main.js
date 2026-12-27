@@ -186,7 +186,7 @@ function homeScreen(data) {
     <section class="section-block hud-block">
       <div class="section-heading"><div><div class="eyebrow">DEEP WORK</div><h2>Focus HUD</h2></div><span class="hud-status">${timer?.running ? 'В ФОКУСЕ' : timer ? 'ПАУЗА' : 'ГОТОВ'}</span></div>
       <div class="hud">
-        <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select"><option value="">Без привязки</option>${store.state.routes.flatMap(r => r.levels.map(level => '<option value="'+(level.steps[0]?.id || '')+'" '+(timer?.stepId === level.steps[0]?.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+'</option>')).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div><div class="timer-progress"><i style="width:${timer ? Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100)) : 0}%"></i></div><div class="timer-face-ghost" hidden>${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div>
+        <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select"><option value="">Без привязки</option>${store.state.routes.flatMap(r => r.levels.map(level => '<option value="'+(level.steps[0]?.id || '')+'" '+(timer?.stepId === level.steps[0]?.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+'</option>')).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div><div class="timer-progress"><i style="width:${timer ? Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100)) : 0}%"></i></div>
         <div class="timer-presets">${[15,25,50].map(value => btn(value + ' мин','preset',value,preset === value && !timer?.running ? 'selected' : '')).join('')}</div>
         <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer && timerRemaining(timer) < timer.durationMs ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Сброс','timer-reset','','quiet-button') : ''}${btn('Звук '+(timer?.sound === false ? 'выкл' : 'вкл'),'timer-sound','','quiet-button')}</div>
         <p class="hud-note">${timer?.running ? 'Сессия идёт. Время автоматически попадёт в журнал.' : 'Длительность автоматически сохранится в журнал.'}</p>
@@ -212,15 +212,24 @@ function createScreen() {
   `;
 }
 function routesScreen() {
-  const routes = store.state.routes;
+  const routes = store.state.routes || [];
+  const activeRoutes = routes.filter(item => !item.archived && !allSteps(item).every(step => step.done));
+  const completedRoutes = routes.filter(item => item.archived || (allSteps(item).length && allSteps(item).every(step => step.done)));
+  const shown = routeFilter === 'active' ? activeRoutes : completedRoutes;
   return `
-    <div class="eyebrow">ВСЕ ТВОИ НАПРАВЛЕНИЯ</div><h1 class="page-title">Маршруты<span class="title-count">${String(routes.length).padStart(2,'0')}</span></h1>
-    ${routes.length ? routes.map(item => `
-      <button class="route-tile" data-act="open-route" data-id="${item.id}">
-        <div class="route-tile-top"><span class="eyebrow">ROUTE / ${String(item.levels.length).padStart(2,'0')} HEIGHTS</span><span>${progress(item)}%</span></div>
-        <strong>${esc(item.name)}</strong><div class="route-line"><i style="width:${progress(item)}%"></i></div>
-        <div class="route-meta"><span>${allSteps(item).filter(step => step.done).length} / ${allSteps(item).length} чекпоинтов</span><span>Стрик ${streakFor(item)} дн. ↗</span></div>
-      </button>`).join('') : `<div class="empty-state"><div class="empty-symbol">↗</div><h2>Маршрут ещё не создан</h2><p>Определи направление и преврати цель в последовательность высот.</p>${btn('Создать первый маршрут','nav','new','primary-button')}</div>`}
+    <div class="eyebrow">ТВОИ НАПРАВЛЕНИЯ</div><h1 class="page-title">Маршруты<span class="title-count">${String(routes.length).padStart(2,'0')}</span></h1>
+    <div class="route-filters">${btn('Активные','route-filter','active',routeFilter==='active'?'selected':'')}${btn('Завершённые','route-filter','done',routeFilter==='done'?'selected':'')}</div>
+    ${shown.length ? shown.map(item => {
+      const next = allSteps(item).find(step=>!step.done);
+      return `<article class="route-tile">
+        <button class="route-open" data-act="open-route" data-id="${item.id}">
+          <div class="route-tile-top"><span class="eyebrow">МАРШРУТ / ${String(item.levels.length).padStart(2,'0')} ВЫСОТЫ</span><span>${progress(item)}%</span></div>
+          <strong>${esc(item.name)}</strong><div class="route-line"><i style="width:${progress(item)}%"></i></div>
+          <div class="route-meta"><span>${allSteps(item).filter(step=>step.done).length} / ${allSteps(item).length} чекпоинтов</span><span>Стрик ${streakFor(item)} дн.</span></div>
+        </button>
+        <div class="route-quick-actions">${next?btn('✓ Отметить следующий','quick-done',next.id,'quiet-button'):''}${btn(item.archived?'Вернуть':'В архив','archive-route',item.id,'quiet-button')}${btn('Удалить','delete-route',item.id,'danger-button')}</div>
+      </article>`;
+    }).join('') : `<div class="empty-state"><div class="empty-symbol">↗</div><h2>${routeFilter==='active'?'Нет активных маршрутов':'Пока нет завершённых маршрутов'}</h2><p>Создай маршрут и разбей большую цель на понятные шаги.</p>${routeFilter==='active'?btn('Создать первый маршрут','nav','new','primary-button'):''}</div>`}
   `;
 }
 function routeScreen(item) {
@@ -437,6 +446,9 @@ app.addEventListener('click', async event => {
   if (action === 'sync-info') return notify(store.cloudReady ? 'Облачная синхронизация активна' : 'Локальный режим: данные сохраняются на устройстве');
   if (action === 'nav') return setPage(id);
   if (action === 'open-route') return setPage('route', id);
+  if (action === 'route-filter') { routeFilter=id; render(); return; }
+  if (action === 'quick-done') return toggleStep(id);
+  if (action === 'archive-route') { const item=routeById(id); if(item){item.archived=!item.archived;store.save();render();notify(item.archived?'Маршрут перемещён в архив':'Маршрут восстановлен');} return; }
   if (action === 'template') {
     const [name, levels] = templates[Number(id)];
     document.querySelector('[name="name"]').value = name;
