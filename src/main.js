@@ -28,6 +28,7 @@ let cardState = 'idle';
 let cardRouteId = null;
 let waveCleanup = null;
 let peakCleanup = null;
+let peakPreviewCleanup = null;
 let windCleanup = null;
 let audioUnlocked = false;
 let toastTimer;
@@ -81,6 +82,7 @@ function setPage(next, id = null) {
 }
 function render() {
   if (peakCleanup) { peakCleanup(); peakCleanup = null; }
+  if (peakPreviewCleanup) { peakPreviewCleanup(); peakPreviewCleanup = null; }
   document.documentElement.classList.toggle('theme-dark', store.state.theme === 'dark');
   const data = dashboard();
   const currentRoute = route();
@@ -104,6 +106,8 @@ function render() {
     <div id="toast" role="status" aria-live="polite"></div>
     ${modal}
   `;
+  const preview = document.querySelector('#peak-preview');
+  if (preview) peakPreviewCleanup = mountPeakScene(preview, { progress: 100, checkpoints: [{id:'a',completed:true},{id:'b',completed:true},{id:'c',completed:true}], streak: 7, mode: 'preview', quality: 'lite', routeName: '05 · 3D PEAK' });
   if (page === 'home') {
     const peak = document.querySelector('#peak-scene');
     if (peak) {
@@ -296,6 +300,7 @@ function packsScreen() {
     ${pack('02','GRID','Пак шаблонов маршрутов','Готовые структуры: спорт, учёба, финансы и запуск проекта.','', 'grid_pack','<div class="mini-grid"><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('03','GRAPH','Расширенная аналитика','Графики прогресса и экспорт истории в PNG / CSV.','', 'graph_pack','<div class="mini-chart"><i></i><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('04','DARK','Ночная тема','Тёмное оформление всех экранов SummitLog.','', 'dark_pack','<div class="mini-card dark"></div><div class="mini-chart"><i></i><i></i><i></i></div>',true)}
+    <article class="pack-card"><div class="pack-visual peak-pack-visual"><span class="pack-number">05</span><div class="peak-pack-art">▲</div><b>3D PEAK</b></div><div class="eyebrow">ПАК / 3D PEAK</div><h2>Ночное восхождение</h2><p>Процедурная горная сцена, маяк на вершине и атмосферный режим фокуса.</p><div class="pack-bottom"><strong>ПРЕВЬЮ</strong>${btn('Посмотреть сцену','preview-peak','','quiet-button')}</div></article>
   `;
 }
 function showModal(html) {
@@ -529,6 +534,7 @@ app.addEventListener('click', async event => {
   if (!button) return;
   const action = button.dataset.act;
   const id = button.dataset.id;
+  if (action === 'preview-peak') { showModal('<div class="eyebrow">05 / 3D PEAK</div><h2>Ночное восхождение</h2><div id="peak-preview" class="peak-preview-stage"></div><p class="subtle">Облёт вершины · процедурный рельеф · маяк</p>'); return; }
   if (action === 'share-peak') { const peak=document.querySelector('#peak-scene'); if(!peak?.__summitPeakShare)return notify('Сцена ещё загружается'); try { await peak.__summitPeakShare(); } catch { notify('Не удалось подготовить постер'); } return; }
   if (action === 'sync-info') return showModal(`
     <div class="eyebrow">ХРАНЕНИЕ ДАННЫХ</div><h2>${store.cloudReady ? 'Облачная синхронизация' : 'Локальная копия'}</h2>
@@ -642,7 +648,7 @@ window.addEventListener('summit:cloud-ready', () => { render(); notify('Обла
 window.addEventListener('summit:sync-conflict', () => notify('Конфликт синхронизации. Локальная копия сохранена.'));
 window.addEventListener('summit:sync-error', () => { const s=document.querySelector('.sync-state'); if(s) s.title='Ошибка синхронизации. Данные сохранены локально.'; });
 window.addEventListener('summit:offline', () => { const status=document.querySelector('.sync-state'); if(status) status.title='Офлайн: данные сохраняются локально'; });
-window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); if (peakCleanup) peakCleanup(); if (windCleanup) windCleanup(); clearInterval(timerInterval); });
+window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); if (peakCleanup) peakCleanup(); if (peakPreviewCleanup) peakPreviewCleanup(); if (windCleanup) windCleanup(); clearInterval(timerInterval); });
 
 render();
 store.initCloud();
