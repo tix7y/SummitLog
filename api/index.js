@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-const catalog={mono_pack:50,season_route:100};
+const catalog={mono_pack:50,season_route:100,peak_3d:50};
 const eq=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 function userFrom(raw){
  const p=new URLSearchParams(raw);const hash=p.get('hash');p.delete('hash');
@@ -201,7 +201,7 @@ export default async function handler(req,res){
  const ent=await db('summit_entitlements?telegram_id=eq.'+id+'&sku=eq.'+b.sku);
  if(ent.length)return res.status(409).json({error:'already owned'});
  const [o]=await db('summit_orders','POST',{telegram_id:id,sku:b.sku,amount:catalog[b.sku]});
- const link=await bot('createInvoiceLink',{title:b.sku==='mono_pack'?'Монохромный пак':'Сезонный маршрут',description:'Цифровой контент SummitLog',payload:'sl:'+o.id,currency:'XTR',prices:[{label:b.sku,amount:o.amount}]});
+ const link=await bot('createInvoiceLink',{title:b.sku==='mono_pack'?'Монохромный пак':b.sku==='peak_3d'?'05 · 3D PEAK':'Сезонный маршрут',description:b.sku==='peak_3d'?'Пак «Ночное восхождение» для SummitLog':'Цифровой контент SummitLog',payload:'sl:'+o.id,currency:'XTR',prices:[{label:b.sku,amount:o.amount}]});
  return res.json({link});
  }
  return res.status(400).end();
