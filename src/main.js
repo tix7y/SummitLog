@@ -34,17 +34,20 @@ body=`<h1>Новый маршрут</h1><p class="muted">Выбери шабло
 body=`<div class="eyebrow">АЗИМУТ · ${pct(r)}% ДО ВЕРШИНЫ</div><h1>${esc(r.name)}</h1><section class="panel"><div class="bar"><i style="width:${pct(r)}%"></i></div><p>Стрик: ${streak(r)} дн. · ${all(r).filter(s=>!s.done).length} шагов осталось</p>${btn('Базовый лагерь','camp',r.id,'small')} ${btn('Карточка','share',r.id,'small')}</section>${r.levels.map((l,i)=>`<section class="level"><div class="eyebrow">ВЫСОТА 0${i+1}</div><h2>${esc(l.name)}</h2>${l.steps.map(s=>`<div class="step"><span>${s.done?'✓':'○'} ${esc(s.name)} <small>· ${esc(s.difficulty)}</small></span><div>${btn(s.done?'Отменить':'Готово','done',s.id,'tiny')} ${!s.done?btn('Фокус','setfocus',s.id,'tiny'):''}</div></div>`).join('')}${btn('+ Чекпоинт / ветка','add',i,'small')}</section>`).join('')}${btn('Удалить маршрут','delete',r.id,'outline')}`;
 }else if(page==='focus'){
 body=`<h1>Фокус дня</h1><p class="muted">Выбери один чекпоинт.</p>${db.routes.map(r=>`<section class="panel"><h2>${esc(r.name)}</h2>${all(r).filter(s=>!s.done).map(s=>btn(esc(s.name),'setfocus',s.id,'outline')).join('')}</section>`).join('')||btn('Создать маршрут','new')}`;
+}else if(page==='shop'){
+body=`<h1>Цифровые паки</h1><p class="muted">Покупки доступны внутри Telegram после подключения облака.</p><section class="panel"><h2>Монохромный пак</h2><p>50 Stars</p>${btn('Купить','buy','mono_pack')}</section><section class="panel"><h2>Сезонный маршрут</h2><p>100 Stars</p>${btn('Купить','buy','season_route')}</section><p>${window.summitEntitlements?.length?'Куплено: '+esc(window.summitEntitlements.join(', ')):''}</p>`;
 }else if(page==='community'){
 body=`<h1>Маршруты сообщества</h1><p class="muted">Готовые маршруты для копирования. Общая лента и рейтинги потребуют подключения сервера.</p>${templates.map(([n],i)=>btn('Копировать: '+esc(n),'copy',i,'outline')).join('')}`;
 }else body=btn('На главную','home');
-app.innerHTML=`<header><img src="/logo.svg" alt=""><b>SummitLog</b></header><main>${body}</main><nav>${[['home','⌂','Главная'],['new','＋','Создать'],['community','◇','Маршруты']].map(([p,ic,t])=>`<button data-act="${p}" class="${page===p?'active':''}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal?modal:''}`;
+app.innerHTML=`<header><img src="/logo.svg" alt=""><b>SummitLog</b></header><main>${body}</main><nav>${[['home','⌂','Главная'],['new','＋','Создать'],['community','◇','Маршруты'],['shop','☆','Паки']].map(([p,ic,t])=>`<button data-act="${p}" class="${page===p?'active':''}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal?modal:''}`;
 }
 function addRoute(name,names){let r={id:uid(),name,levels:names.map(n=>({name:n,steps:[{id:uid(),name:n,done:false,difficulty:'Средняя'}]})),days:[]};db.routes.push(r);save();go('route',r.id)}
 function findStep(id){for(const r of db.routes){const s=all(r).find(s=>s.id===id);if(s)return {r,s}}}
 function dialog(html){modal=`<div class="overlay"><div class="dialog">${html}${btn('Закрыть','close','','outline')}</div></div>`;render()}
 app.addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);if(e.target.id==='create'){let levels=String(f.get('levels')).split('\n').map(x=>x.trim()).filter(Boolean);if(levels.length<3||levels.length>5){notice='Укажи от 3 до 5 высот.';app.querySelector('.error').textContent=notice;return}addRoute(String(f.get('name')).trim(),levels)}else if(e.target.id==='stepform'){let r=route();r.levels[Number(f.get('level'))].steps.push({id:uid(),name:String(f.get('name')).trim(),difficulty:f.get('difficulty'),done:false});save();modal='';render()}});
 app.addEventListener('click',async e=>{let b=e.target.closest('[data-act]');if(!b)return;let a=b.dataset.act,id=b.dataset.id;
-if(['home','new','community','focus'].includes(a))return go(a);
+if(['home','new','community','focus','shop'].includes(a))return go(a);
+if(a==='buy'){if(!cloudReady||!tg?.openInvoice)return alert('Нужен подключённый Telegram и облако.');try{const {link}=await request('invoice',{sku:id});tg.openInvoice(link,async status=>{if(status==='paid'){await initCloud();alert('Платёж обрабатывается сервером. Обнови приложение для проверки доступа.')}})}catch{alert('Не удалось открыть счёт или пак уже куплен.')}return}
 if(a==='open')return go('route',id);
 if(a==='close'){modal='';return render()}
 if(a==='template'){let [n,ls]=templates[Number(id)];app.querySelector('[name=name]').value=n;app.querySelector('[name=levels]').value=ls.join('\n');return}
