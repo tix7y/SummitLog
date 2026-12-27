@@ -30,6 +30,8 @@ let notice = '';
 let preset = 25;
 let timerInterval;
 let lastTick = 0;
+let selectedHeatDay = null;
+let routeFilter = 'active';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const routeById = id => store.state.routes.find(route => route.id === id);
@@ -94,7 +96,7 @@ function render() {
   `;
   if (page === 'home') {
     const canvas = document.querySelector('#home-wave');
-    waveCleanup = mountWave(canvas, data.activeRoute ? progress(data.activeRoute) : 0, !!data.focusedStep);
+    if (canvas) waveCleanup = mountWave(canvas, data.activeRoute ? progress(data.activeRoute) : 0, !!data.focusedStep);
   }
   if (page === 'route') {
     const canvas = document.querySelector('#route-wave');
@@ -380,7 +382,7 @@ function findStep(id) {
   }
 }
 function createRoute(name, levels) {
-  const item = { id: uid(), name, levels: levels.map(label => ({ name: label, steps: [{ id: uid(), name: label, done: false, difficulty: 'Средняя' }] })), days: [] };
+  const item = { id: uid(), name, createdAt: today(), archived: false, levels: levels.map(label => ({ name: label, steps: [{ id: uid(), name: label, done: false, difficulty: 'Средняя' }] })), days: [] };
   store.state.routes.push(item);
   store.save();
   setPage('route', item.id);
@@ -455,6 +457,9 @@ app.addEventListener('click', async event => {
   if (action === 'timer-start') return startFocus();
   if (action === 'timer-pause') return pauseFocus();
   if (action === 'timer-finish') return finishFocus(false);
+  if (action === 'timer-reset') { const t=timerData(); if(t){t.running=false;t.remainingMs=t.durationMs;delete t.startedAt;store.save();render();} return; }
+  if (action === 'timer-sound') { const t=timerData()||{durationMs:preset*60000,remainingMs:preset*60000,running:false,stepId:store.state.focus};t.sound=t.sound===false?true:false;store.state.focusTimer=t;store.save();render();return; }
+  if (action === 'heat-day') { selectedHeatDay=id; render(); return; }
   if (action === 'add-step') {
     showModal(`<div class="eyebrow">NEW CHECKPOINT</div><h2>Добавить чекпоинт</h2><form id="step-form"><input type="hidden" name="level" value="${Number(id)}"><label>Название<input name="name" maxlength="70" required placeholder="Следующий шаг"></label><label>Сложность<select name="difficulty"><option>Лёгкая</option><option selected>Средняя</option><option>Сложная</option></select></label><button class="primary-button full">Добавить</button></form>`);
     return;
@@ -498,7 +503,7 @@ window.addEventListener('summit:data-changed', onDataChange);
 window.addEventListener('summit:cloud-ready', () => { render(); notify('Облачная синхронизация подключена'); });
 window.addEventListener('summit:sync-conflict', () => notify('Конфликт синхронизации. Локальная копия сохранена.'));
 window.addEventListener('summit:sync-error', () => { const s=document.querySelector('.sync-state'); if(s) s.title='Ошибка синхронизации. Данные сохранены локально.'; });
-window.addEventListener('summit:offline', () => notify('Офлайн-режим: данные сохраняются локально.'));
+window.addEventListener('summit:offline', () => { const status=document.querySelector('.sync-state'); if(status) status.title='Офлайн: данные сохраняются локально'; });
 window.addEventListener('beforeunload', () => { if (waveCleanup) waveCleanup(); clearInterval(timerInterval); });
 
 render();
