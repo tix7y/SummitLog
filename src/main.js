@@ -300,7 +300,7 @@ function packsScreen() {
     ${pack('02','GRID','Пак шаблонов маршрутов','Готовые структуры: спорт, учёба, финансы и запуск проекта.','', 'grid_pack','<div class="mini-grid"><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('03','GRAPH','Расширенная аналитика','Графики прогресса и экспорт истории в PNG / CSV.','', 'graph_pack','<div class="mini-chart"><i></i><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('04','DARK','Ночная тема','Тёмное оформление всех экранов SummitLog.','', 'dark_pack','<div class="mini-card dark"></div><div class="mini-chart"><i></i><i></i><i></i></div>',true)}
-    <article class="pack-card"><div class="pack-visual peak-pack-visual"><span class="pack-number">05</span><div class="peak-pack-art">▲</div><b>3D PEAK</b></div><div class="eyebrow">ПАК / 3D PEAK</div><h2>Ночное восхождение</h2><p>Процедурная горная сцена, маяк на вершине и атмосферный режим фокуса.</p><div class="pack-bottom"><strong>ПРЕВЬЮ</strong>${btn('Посмотреть сцену','preview-peak','','quiet-button')}</div></article>
+    <article class="pack-card"><div class="pack-visual peak-pack-visual"><span class="pack-number">05</span><div class="peak-pack-art">▲</div><b>3D PEAK</b></div><div class="eyebrow">ПАК / 3D PEAK</div><h2>Ночное восхождение</h2><p>Процедурная горная сцена, маяк на вершине и атмосферный режим фокуса.</p><div class="pack-bottom"><strong>${unlocked.includes('peak_3d')?'ОТКРЫТ':'50 ★'}</strong>${unlocked.includes('peak_3d')?'<span class="pack-active">Активно</span>':btn('Купить','buy','peak_3d','quiet-button')} ${btn('Посмотреть сцену','preview-peak','','quiet-button')}</div></article>
   `;
 }
 function showModal(html) {
