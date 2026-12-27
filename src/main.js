@@ -168,7 +168,7 @@ function homeScreen(data) {
     </section>
     <div class="metric-grid">
       <div class="metric"><span>ТЕМП</span><strong>${data.pace}</strong><small>в день</small></div>
-      <div class="metric"><span>СТРИК</span><strong>${data.streak}<small>дн.</small></strong><small>подряд</small></div>
+      <div class="metric"><span>СТРИК</span><strong>${data.streak}<small class="streak-unit">дн.</small></strong><small>подряд</small></div>
       <div class="metric"><span>ДО ВЫСОТЫ</span><strong>${data.remainingToHeight}</strong><small>осталось</small></div>
     </div>
 
@@ -180,20 +180,20 @@ function homeScreen(data) {
     <section class="section-block">
       <div class="section-heading"><div><div class="eyebrow">СЛЕДУЮЩИЙ ШАГ</div><h2>Фокус</h2></div>${btn('Выбрать','focus-select','','text-button')}</div>
       <div class="focus-pick">
-        ${next ? `<div class="focus-copy"><span class="eyebrow">${esc(next.route.name)}</span><strong>${esc(next.step.name)}</strong><small>${next.step.done ? 'Завершено' : 'Готов к выполнению'}</small></div>${btn('Открыть','open-route',next.route.id,'round-button')}` : `<div class="focus-copy"><strong>Пока нет активных шагов</strong><small>Создай маршрут и выбери чекпоинт.</small></div>${btn('Создать','nav','new','round-button')}`}
+        ${next ? `<div class="focus-copy min-w-0"><span class="eyebrow">${esc(next.route.name)}</span><strong>${esc(next.step.name)}</strong><small>${next.step.done ? 'Завершено' : 'Готов к выполнению'}</small></div>${btn('Открыть','open-route',next.route.id,'round-button focus-open')}` : `<div class="focus-copy"><strong>Пока нет активных шагов</strong><small>Создай маршрут и выбери чекпоинт.</small></div>${btn('Создать','nav','new','round-button')}`}
       </div>
     </section>
     <section class="section-block hud-block">
-      <div class="section-heading"><div><div class="eyebrow">DEEP WORK</div><h2>Focus HUD</h2></div><span class="live-dot"></span></div>
+      <div class="section-heading"><div><div class="eyebrow">DEEP WORK</div><h2>Focus HUD</h2></div><span class="hud-status">${timer?.running ? 'В ФОКУСЕ' : timer ? 'ПАУЗА' : 'ГОТОВ'}</span></div>
       <div class="hud">
-        <div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div>
+        <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select"><option value="">Без привязки</option>${store.state.routes.flatMap(r => r.levels.map(level => '<option value="'+(level.steps[0]?.id || '')+'" '+(timer?.stepId === level.steps[0]?.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+'</option>')).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div>
         <div class="timer-presets">${[15,25,50].map(value => btn(value + ' мин','preset',value,preset === value && !timer?.running ? 'selected' : '')).join('')}</div>
-        <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer && timerRemaining(timer) < timer.durationMs ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Завершить','timer-finish','','quiet-button') : ''}</div>
+        <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer && timerRemaining(timer) < timer.durationMs ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Сброс','timer-reset','','quiet-button') : ''}${btn('Звук '+(timer?.sound === false ? 'выкл' : 'вкл'),'timer-sound','','quiet-button')}</div>
         <p class="hud-note">${timer?.running ? 'Сессия идёт. Время автоматически попадёт в журнал.' : 'Длительность автоматически сохранится в журнал.'}</p>
       </div>
     </section>
     <section class="section-block">
-      <div class="section-heading"><div><div class="eyebrow">RECENT ACTIVITY</div><h2>Журнал</h2></div><span class="muted-label">${data.journal.length} СОБЫТИЙ</span></div>
+      <div class="section-heading"><div><div class="eyebrow">RECENT ACTIVITY</div><h2>Журнал</h2></div><span class="muted-label">${data.journal.length} ${data.journal.length === 1 ? 'СОБЫТИЕ' : data.journal.length >= 2 && data.journal.length <= 4 ? 'СОБЫТИЯ' : 'СОБЫТИЙ'}</span></div>
       <div class="journal-list">${data.journal.length ? data.journal.map(item => `<div class="journal-item"><i class="${item.type === 'focus' ? 'journal-focus' : ''}"></i><div><strong>${esc(item.title)}</strong><small>${esc(item.detail || '')}</small></div><time>${item.at ? new Date(item.at).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}) : ''}</time></div>`).join('') : '<p class="empty-note">Здесь появятся закрытые чекпоинты и фокус-сессии.</p>'}</div>
     </section>
     <div class="bottom-spacer"></div>
