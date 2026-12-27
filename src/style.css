@@ -386,3 +386,5 @@ html.theme-dark .backup-import{background:#222;color:#f3f3f1;border-color:#444}
 .primary-button{background:#111;color:#fff;border:1px solid #111;border-radius:12px;padding:13px 17px;font-weight:700}
 .danger-button{color:#DC2626!important;border-color:#e7baba}
 .route-footer-actions .danger-button,.route-quick-actions .danger-button{color:#DC2626!important}
+
+.backup-import{width:100%;box-sizing:border-box;text-align:center;display:flex;align-items:center;justify-content:center;min-height:46px;padding:12px 16px}.backup-import span{display:block;width:100%;text-align:center}.backup-actions .primary-button{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center}
