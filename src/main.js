@@ -72,6 +72,7 @@ function setPage(next, id = null) {
   } else telegram.hideMain();
 }
 function render() {
+  document.documentElement.classList.toggle('theme-dark', store.state.theme === 'dark');
   const data = dashboard();
   const currentRoute = route();
   let content = '';
@@ -268,7 +269,7 @@ function packsScreen() {
     ${pack('01','MONO','Монохромный пак','Чистые карточки прогресса и спокойная аналитика.',50,'mono_pack','<div class="mini-card"></div><div class="mini-chart"><i></i><i></i><i></i><i></i></div>')}
     ${pack('02','GRID','Пак шаблонов маршрутов','Готовые структуры: спорт, учёба, финансы и запуск проекта.','', 'grid_pack','<div class="mini-grid"><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('03','GRAPH','Расширенная аналитика','Графики прогресса и экспорт истории в PNG / CSV.','', 'graph_pack','<div class="mini-chart"><i></i><i></i><i></i><i></i><i></i></div>',true)}
-    ${pack('04','DARK','Ночная тема','Тёмное оформление всех экранов SummitLog.','info', 'dark_pack','<div class="mini-card dark"></div><div class="mini-chart"><i></i><i></i><i></i></div>')}
+    ${pack('04','DARK','Ночная тема','Тёмное оформление всех экранов SummitLog.','', 'dark_pack','<div class="mini-card dark"></div><div class="mini-chart"><i></i><i></i><i></i></div>',true)}
   `;
 }
 function showModal(html) {
@@ -534,8 +535,8 @@ app.addEventListener('click', async event => {
     setPage('routes');
     return notify('Маршрут удалён');
   }
-  if (action === 'pack-info') { showModal('<div class="eyebrow">СКОРО</div><h2>Ночная тема</h2><p class="subtle">Тёмное оформление всех экранов появится в следующем обновлении.</p>'); return; }
-  if (action === 'activate-pack') { store.state.unlockedPacks ||= ['mono']; if(!store.state.unlockedPacks.includes(id)) store.state.unlockedPacks.push(id); store.save(); render(); notify('Пак активирован'); return; }
+  if (action === 'pack-info') { showModal('<div class="eyebrow">ПАК</div><h2>Дополнительные возможности</h2><p class="subtle">Этот набор пока доступен для ознакомления.</p>'); return; }
+  if (action === 'activate-pack') { store.state.unlockedPacks ||= ['mono']; if(!store.state.unlockedPacks.includes(id)) store.state.unlockedPacks.push(id); if(id==='dark_pack') store.state.theme='dark'; store.save(); render(); notify(id==='dark_pack'?'Ночная тема включена':'Пак активирован'); return; }
   if (action === 'buy') {
     if (!store.cloudReady || !tg?.openInvoice) return notify('Открой приложение через Telegram для покупки');
     try {
