@@ -82,7 +82,7 @@ function render() {
 
   app.innerHTML = `
     <header class="topbar">
-      <div class="brand-mark">S</div><div class="brand-name">SUMMIT<span>LOG</span></div>
+      <img class="brand-mark" src="/logo.svg?v=20261227-classic" alt="SummitLog — компас и горы"><div class="brand-name">SummitLog</div>
       <div class="sync-state" title="${store.cloudReady ? 'Облако подключено' : 'Локальное сохранение'}"><i></i>${store.cloudReady ? 'SYNC' : 'LOCAL'}</div>
     </header>
     <main class="screen" key="${page}">${content}</main>
