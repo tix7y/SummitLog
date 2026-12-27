@@ -1,5 +1,5 @@
 import './style.css';
-const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); if(tg){document.documentElement.style.setProperty('--tg-height', (tg.viewportStableHeight || window.innerHeight)+'px');tg.onEvent('viewportChanged',()=>document.documentElement.style.setProperty('--tg-height',(tg.viewportStableHeight || window.innerHeight)+'px'));}
 const app=document.querySelector('#app');
 const key='summitlog-v1'; let db;
 try{db=JSON.parse(localStorage.getItem(key))||{routes:[],focus:null}}catch{db={routes:[],focus:null}}
