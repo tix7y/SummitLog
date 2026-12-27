@@ -152,7 +152,8 @@ function homeScreen(data) {
   const weekBefore = data.heatmap.slice(0, 7).filter(day => day.active).length;
   const weekDelta = weekNow - weekBefore;
   const weekClass = weekDelta > 0 ? 'up' : weekDelta < 0 ? 'down' : 'flat';
-  const weekLabel = weekDelta > 0 ? '↗ +' + weekDelta + ' дн.' : weekDelta < 0 ? '↘ ' + weekDelta + ' дн.' : '→ 0';
+  const weekLabel = weekDelta > 0 ? '↗ +' + weekDelta + ' дн.' : weekDelta < 0 ? '↘ ' + Math.abs(weekDelta) + ' дн.' : '→ 0';
+  const firstCreated = store.state.routes.map(r => r.createdAt || (r.days || []).slice().sort()[0]).filter(Boolean).sort()[0] || today();
   const next = focused || data.pending[0];
   return `
     <section class="intro">
@@ -163,8 +164,8 @@ function homeScreen(data) {
     <section class="progress-card">
       <div class="card-top"><span>ЧЕКПОИНТЫ · ${String(done).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span><span>НАКОПЛЕНО</span></div>
       <div class="progress-bottom"><strong>${active ? progress(active) : 0}<small>%</small></strong><span>${active ? esc(active.name) : 'Создай первый маршрут'}</span><span class="period-badge ${weekClass}">${weekLabel}<small>за 7 дней</small></span></div>
-      <div class="activity-bars">${data.heatmap.slice(-7).map(day => '<div class="activity-day"><i style="--bar-height:'+(day.active?'78':'18')+'%" class="'+(day.active?'rise':'fall')+'" title="'+(day.active?'Была активность':'День без активности')+'"></i><small>'+new Date(day.day+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'}).replace('.','')+'</small></div>').join('')}</div>
-      <div class="daily-changes">${data.heatmap.slice(-3).map(day => '<span class="daily-change '+(day.active?'up':'down')+'">'+(day.active?'↑ активность':'↓ пропуск')+' ('+new Date(day.day+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'}).replace('.','')+')</span>').join('')}</div>
+      <div class="activity-bars">${data.heatmap.slice(-7).map(day => { const beforeStart=day.day<firstCreated, missed=!day.active&&!beforeStart&&day.day<today(); const h=day.active?78:missed?18:24; const tone=day.active?'rise':missed?'fall':'neutral'; return '<div class="activity-day"><i style="--bar-height:'+h+'%" class="'+tone+'" title="'+(day.active?'Была активность':missed?'Пропуск':'До начала маршрута / сегодня')+'"></i><small>'+new Date(day.day+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'}).replace('.','')+'</small></div>'; }).join('')}</div>
+      <div class="daily-changes">${data.heatmap.slice(-3).map(day => { const beforeStart=day.day<firstCreated, missed=!day.active&&!beforeStart&&day.day<today(); return '<span class="daily-change '+(day.active?'up':missed?'down':'flat')+'">'+(day.active?'↑ активность':missed?'↓ пропуск':'→ нет данных')+' ('+new Date(day.day+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'}).replace('.','')+')</span>'; }).join('')}</div>
     </section>
     <div class="metric-grid">
       <div class="metric"><span>ТЕМП</span><strong>${data.pace}</strong><small>в день</small></div>
