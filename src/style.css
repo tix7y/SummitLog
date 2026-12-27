@@ -280,3 +280,41 @@ input::placeholder,textarea::placeholder{color:#999}
 .brand-mark{border:0!important;border-radius:10px;background:transparent;padding:0}
 @media(max-width:380px){.progress-card{padding:17px 15px 14px}.progress-bottom>strong{font-size:46px}.period-badge{padding:6px 7px;font-size:10px}.period-badge small{font-size:8px}.activity-bars{gap:6px}.daily-change{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.activity-day i,.period-badge{animation:none!important}}
+
+/* Responsive interaction polish */
+.focus-pick{display:flex;align-items:center;gap:12px;min-width:0}
+.focus-copy{min-width:0;flex:1;overflow:hidden}
+.focus-copy strong,.focus-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.focus-open{white-space:nowrap;padding-inline:16px;min-width:max-content;flex-shrink:0;width:auto}
+.form-card{padding-bottom:7rem}
+.screen{padding-bottom:7rem}
+.template-tile.selected{background:#111!important;color:#fff!important;border-color:#111!important}
+.streak-unit{margin-left:5px}
+.hud-status{font:10px 'DM Mono',monospace;letter-spacing:1px;color:#777}
+.focus-route-chip{display:flex;align-items:center;justify-content:space-between;gap:10px;font:9px 'DM Mono',monospace;color:#888;letter-spacing:.5px;margin:8px 0 12px}
+.focus-route-chip select{max-width:62%;padding:7px 9px;font:10px system-ui,sans-serif}
+.timer-progress{height:3px;background:#dededb;border-radius:9px;overflow:hidden;margin:10px 0 15px}
+.timer-progress i{display:block;height:100%;background:#111;border-radius:9px;transition:width .35s linear}
+.activity-day i.neutral{background:#2A2A2A}
+.daily-change.up{color:#65dba1}.daily-change.down{color:#ff6b70}.daily-change.flat{color:#b6b6b6}
+.heat-cell{cursor:pointer;border:0;padding:0}
+.heat-cell.selected{outline:2px solid #111;outline-offset:2px}
+.heat-detail{display:flex;justify-content:space-between;gap:10px;padding:10px 0 0;margin-top:9px;border-top:1px solid #e5e5e1;font-size:11px}
+.heat-detail span{color:#777;text-align:right}
+.route-filters{display:flex;gap:8px;margin:12px 0 16px}
+.route-filters button{border:1px solid #d6d6d2;background:#fff;color:#555;padding:9px 13px;border-radius:999px;font-size:11px}
+.route-filters button.selected{background:#111;color:#fff;border-color:#111}
+.route-tile{display:block;width:100%;text-align:left;padding:0;overflow:hidden}
+.route-open{display:block;width:100%;padding:17px;background:transparent;border:0;text-align:left;color:inherit}
+.route-quick-actions{display:flex;gap:7px;flex-wrap:wrap;padding:0 14px 14px}
+.route-quick-actions button{font-size:10px;padding:8px 10px}
+.height-head{gap:10px}
+.height-head .quiet-button{white-space:nowrap;flex-shrink:0;padding:7px 10px;font-size:10px}
+#toast{max-width:calc(100% - 32px)}
+button{transition:transform .16s ease,background-color .2s ease,color .2s ease,border-color .2s ease}
+button:active{transform:scale(.97)}
+.screen{animation:screen-enter .28s cubic-bezier(.22,1,.36,1) both}
+.route-line i{transition:width .8s cubic-bezier(.22,1,.36,1)}
+@keyframes screen-enter{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:380px){.focus-open{padding-inline:13px;font-size:11px}.focus-pick{gap:8px}.heat-detail{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.screen{animation:none}button{transition:none}}
