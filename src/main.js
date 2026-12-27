@@ -186,7 +186,7 @@ function homeScreen(data) {
       </div>
     </section>
     <section class="section-block hud-block">
-      <div class="section-heading"><div><div class="eyebrow">DEEP WORK</div><h2>Focus HUD</h2></div><span class="hud-status">${timer?.running ? 'В ФОКУСЕ' : timer ? 'ПАУЗА' : 'ГОТОВ'}</span></div>
+      <div class="section-heading"><div><div class="eyebrow">ГЛУБОКИЙ ФОКУС</div><h2>Таймер фокуса</h2></div><span class="hud-status">${timer?.running ? 'В ФОКУСЕ' : timer ? 'ПАУЗА' : 'ГОТОВ'}</span></div>
       <div class="hud">
         <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select"><option value="">Без привязки</option>${store.state.routes.flatMap(r => r.levels.map(level => '<option value="'+(level.steps[0]?.id || '')+'" '+(timer?.stepId === level.steps[0]?.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+'</option>')).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div><div class="timer-progress"><i style="width:${timer ? Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100)) : 0}%"></i></div>
         <div class="timer-presets">${[15,25,50].map(value => btn(value + ' мин','preset',value,preset === value && !timer?.running ? 'selected' : '')).join('')}</div>
@@ -195,7 +195,7 @@ function homeScreen(data) {
       </div>
     </section>
     <section class="section-block">
-      <div class="section-heading"><div><div class="eyebrow">RECENT ACTIVITY</div><h2>Журнал</h2></div><span class="muted-label">${data.journal.length} ${data.journal.length === 1 ? 'СОБЫТИЕ' : data.journal.length >= 2 && data.journal.length <= 4 ? 'СОБЫТИЯ' : 'СОБЫТИЙ'}</span></div>
+      <div class="section-heading"><div><div class="eyebrow">ПОСЛЕДНИЕ СОБЫТИЯ</div><h2>Журнал</h2></div><span class="muted-label">${data.journal.length} ${data.journal.length === 1 ? 'СОБЫТИЕ' : data.journal.length >= 2 && data.journal.length <= 4 ? 'СОБЫТИЯ' : 'СОБЫТИЙ'}</span></div>
       <div class="journal-list">${data.journal.length ? data.journal.map(item => `<div class="journal-item"><i class="${item.type === 'focus' ? 'journal-focus' : ''}"></i><div><strong>${esc(item.title)}</strong><small>${esc(item.detail || '')}</small></div><time>${item.at ? new Date(item.at).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}) : ''}</time></div>`).join('') : '<p class="empty-note">Здесь появятся закрытые чекпоинты и фокус-сессии.</p>'}</div>
     </section>
     <div class="bottom-spacer"></div>
@@ -240,14 +240,14 @@ function routeScreen(item) {
   const nextLevel = item.levels.find(level => level.steps.some(step => !step.done));
   return `
     <button class="back-link" data-act="nav" data-id="routes">← Все маршруты</button>
-    <div class="eyebrow">ROUTE DETAIL / ${progress(item)}% COMPLETE</div><h1 class="page-title route-title">${esc(item.name)}</h1>
+    <div class="eyebrow">МАРШРУТ / ${progress(item)}% COMPLETE</div><h1 class="page-title route-title">${esc(item.name)}</h1>
     <section class="route-hero"><canvas id="route-wave" class="wave"></canvas><div class="route-hero-foot"><strong>${progress(item)}<small>%</small></strong><span>${completed} из ${steps.length} чекпоинтов</span></div></section>
     <div class="metric-grid compact">
       <div class="metric"><span>ТЕМП</span><strong>${dashboard().pace}</strong><small>в день</small></div>
       <div class="metric"><span>СТРИК</span><strong>${streakFor(item)}<small>дн.</small></strong><small>подряд</small></div>
       <div class="metric"><span>ДО ВЫСОТЫ</span><strong>${nextLevel ? nextLevel.steps.filter(step => !step.done).length : 0}</strong><small>осталось</small></div>
     </div>
-    <div class="section-heading route-section-heading"><div><div class="eyebrow">THE ASCENT</div><h2>Высоты и чекпоинты</h2></div><span class="muted-label">${item.levels.length} УРОВНЯ</span></div>
+    <div class="section-heading route-section-heading"><div><div class="eyebrow">ПУТЬ ВВЕРХ</div><h2>Высоты и чекпоинты</h2></div><span class="muted-label">${item.levels.length} УРОВНЯ</span></div>
     ${item.levels.map((level,index) => {
       const count = level.steps.filter(step => step.done).length;
       const ratio = level.steps.length ? count / level.steps.length * 100 : 0;
@@ -256,7 +256,7 @@ function routeScreen(item) {
         ${btn('+ Добавить чекпоинт','add-step',index,'add-checkpoint')}
       </section>`;
     }).join('')}
-    <div class="route-footer-actions">${btn('Экспорт карточки','share',item.id,'quiet-button')}${btn('Удалить маршрут','delete-route',item.id,'danger-button')}</div>
+    <div class="route-footer-actions">${btn('Экспорт карточки','share',item.id,'quiet-button')}${btn('Экспорт CSV','export-csv',item.id,'quiet-button')}${btn('Удалить маршрут','delete-route',item.id,'danger-button')}</div>
   `;
 }
 function packsScreen() {
@@ -334,10 +334,27 @@ function pauseFocus() {
   store.save();
   updateTimerDisplay();
 }
+function playFocusSound() {
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    const context = new Audio();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine'; oscillator.frequency.value = 660;
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.42);
+    oscillator.connect(gain); gain.connect(context.destination);
+    oscillator.start(); oscillator.stop(context.currentTime + 0.43);
+    oscillator.onended = () => context.close();
+  } catch {}
+}
 function finishFocus(completed = false) {
   const timer = timerData();
   if (!timer) return;
   const elapsed = Math.max(0, Math.round((timer.durationMs - timerRemaining(timer)) / 1000));
+  if (completed && timer.sound !== false) playFocusSound();
   pauseFocus();
   store.logFocus(elapsed, timer.stepId);
   store.state.focusTimer = null;
@@ -350,6 +367,7 @@ function updateTimerDisplay() {
   const node = document.querySelector('#timer-face');
   const timer = timerData();
   if (node) node.textContent = fmtClock(timer ? timerRemaining(timer) : preset * 60000);
+  const bar=document.querySelector('.timer-progress i'); if(bar && timer) bar.style.width=Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100))+'%';
 }
 function timerTick() {
   const timer = timerData();
@@ -496,6 +514,7 @@ app.addEventListener('click', async event => {
     return;
   }
   if (action === 'share') return openExport(id);
+  if (action === 'export-csv') { const item=routeById(id); if(!item)return; const rows=[['Маршрут','Высота','Чекпоинт','Статус','Дата']]; item.levels.forEach(level=>level.steps.forEach(step=>rows.push([item.name,level.name,step.name,step.done?'Готово':'В процессе',step.date||'']))); const csv='\\ufeff'+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(';')).join('\\n'); const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); const link=document.createElement('a');link.href=url;link.download='summitlog-'+item.id+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1200);return; }
   if (action === 'retry-card') { cardState = 'rendering'; const status = document.querySelector('#export-status'); if (status) status.textContent = 'Повторная сборка…'; return renderCardPreview(); }
   if (action === 'download-card') {
     if (cardState !== 'ready') return;
