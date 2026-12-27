@@ -143,7 +143,7 @@ function homeScreen(data) {
       <div class="hud">
         <div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div>
         <div class="timer-presets">${[15,25,50].map(value => btn(value + ' мин','preset',value,preset === value && !timer?.running ? 'selected' : '')).join('')}</div>
-        <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Завершить','timer-finish','','quiet-button') : ''}</div>
+        <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer && timerRemaining(timer) < timer.durationMs ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Завершить','timer-finish','','quiet-button') : ''}</div>
         <p class="hud-note">${timer?.running ? 'Сессия идёт. Время автоматически попадёт в журнал.' : 'Длительность автоматически сохранится в журнал.'}</p>
       </div>
     </section>
