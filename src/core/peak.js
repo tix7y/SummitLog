@@ -110,7 +110,7 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
     const halo=makeGlow('#ffe7b8');halo.position.copy(lens.position);halo.scale.set(6,6,1);beacon.add(halo);
     const beam=new THREE.Mesh(new THREE.ConeGeometry(9,28,24,1,true),new THREE.MeshBasicMaterial({color:'#e8d5b1',transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     beam.position.set(0,4,-10);beam.rotation.x=Math.PI/2;beacon.add(beam);
-    const snow=makeSnow(quality==='full'?2200:850);scene.add(snow);
+    let snow=makeSnow(quality==='full'?2200:850);scene.add(snow);
     const stars=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#dce7f1',size:.12,transparent:true,opacity:.75}));
     const starPos=[];for(let i=0;i<180;i++)starPos.push((Math.random()-.5)*120,18+Math.random()*35,-50+Math.random()*90);
     stars.geometry.setAttribute('position',new THREE.Float32BufferAttribute(starPos,3));scene.add(stars);
@@ -124,7 +124,16 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
       if(disposed||document.visibilityState!=='visible')return;
       if(!start)start=now;const dt=Math.min(.05,(now-(last||now))/1000);last=now;frame++;
       if(frame===1)start=now;
-      if(now-start<2000&&frame>2&&now-start>500){const fps=frame*1000/(now-start);if(fps<35&&fpsQuality!=='lite'){fpsQuality='lite';snow.geometry.dispose();snow.material.dispose();scene.remove(snow);}}
+      if(now-start>=2000&&fpsQuality==='full'){
+        const fps=frame*1000/(now-start);
+        if(fps<35){
+          fpsQuality='lite';
+          renderer.setPixelRatio(1);
+          terrain.geometry.dispose();terrain.geometry=makeTerrain(72);
+          snow.geometry.dispose();snow.material.dispose();scene.remove(snow);
+          snow=makeSnow(900);scene.add(snow);
+        }else fpsQuality='full-locked';
+      }
       const t=now*.001,p=clamp(progress,0,100)/100;
       const targetZ=34-p*55,targetY=5+p*21;
       const preview=mode==='preview',focus=mode==='focus';
