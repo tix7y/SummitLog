@@ -96,7 +96,26 @@ export default async function handler(req,res){
  '/help':'<b>Как пользоваться SummitLog</b>\n\n1. <b>Выбери цель.</b> Создай маршрут к своему результату.\n\n2. <b>Разбей маршрут на высоты:</b> Основа → Практика → Результат.\n\n3. <b>Отмечай чекпоинты и фокус дня.</b> Следи за стриками и прогрессом в виджетах.',
  '/widgets':'<b>Виджеты SummitLog</b>\n\nМонохромные виджеты-триптихи объединяют три карточки в одну композицию и визуально отражают прогресс.\n\nОблачная синхронизация и оплата через Telegram Stars пока в разработке.'
  };
- if(cmd==='/widgets'){
+ if(cmd==='/remind'){
+  const match=m.text.trim().match(/^\\/remind(?:@\\w+)?\\s+([01]\\d|2[0-3]):([0-5]\\d)$/);
+  if(!match){await bot('sendMessage',{chat_id:m.chat.id,text:'Формат: /remind 21:00'});}
+  else{
+   const time=match[1]+':'+match[2];
+   let rows=await db('summit_reminders?telegram_id=eq.'+m.from.id,'PATCH',{reminder_time:time,reminders_enabled:true,last_sent_date:null,updated_at:new Date().toISOString()});
+   if(!rows?.length)await db('summit_reminders','POST',{telegram_id:m.from.id,reminder_time:time,reminders_enabled:true});
+   await bot('sendMessage',{chat_id:m.chat.id,text:'Напоминание включено на '+time+' по времени устройства. Чтобы отключить: /mute'});
+  }
+ }else if(cmd==='/mute'){
+  let rows=await db('summit_reminders?telegram_id=eq.'+m.from.id,'PATCH',{reminders_enabled:false,updated_at:new Date().toISOString()});
+  if(!rows?.length)await db('summit_reminders','POST',{telegram_id:m.from.id,reminders_enabled:false});
+  await bot('sendMessage',{chat_id:m.chat.id,text:'Вечерние напоминания поставлены на паузу. Вернуть: /remind 21:00'});
+ }else if(cmd==='/stats'){
+  const state=await profileState(m.from.id),p=progressState(state);
+  const active=(state.routes||[]).filter(r=>!r.archived&&!((r.levels||[]).flatMap(l=>l.steps||[]).length&&(r.levels||[]).flatMap(l=>l.steps||[]).every(x=>x.done))).length;
+  const week=Date.now()-7*86400000;
+  const focus=Math.round((state.focusLogs||[]).filter(x=>new Date(x.at).getTime()>=week).reduce((n,x)=>n+(Number(x.seconds)||0),0)/60);
+  await bot('sendMessage',{chat_id:m.chat.id,text:'<b>SummitLog · Сводка</b>\\nАктивные маршруты: '+active+'\\nПрогресс: '+p.pct+'%\\nСтрик: '+p.streak+' дн.\\nФокус за 7 дней: '+focus+' мин.',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'Открыть SummitLog',web_app:{url}}]]}});
+ }else if(cmd==='/widgets'){
   const last=widgetCooldown.get(String(m.from.id))||0;
   if(Date.now()-last<10000){await bot('sendMessage',{chat_id:m.chat.id,text:'Подожди несколько секунд перед обновлением карточки.'});}
   else{widgetCooldown.set(String(m.from.id),Date.now());await showWidget(m.chat.id,m.from.id,'triptych');}
@@ -123,6 +142,21 @@ export default async function handler(req,res){
      }
     }
    }catch{try{await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Не удалось обновить карточку.',show_alert:true})}catch{}}
+  }else if(data.startsWith('r:')){
+   try{
+    const stepId=data.slice(2),rows=await db('summit_profiles?telegram_id=eq.'+q.from.id);
+    const profile=rows[0],state=profile?.state;
+    let selected=null,ownerRoute=null;
+    for(const route of state?.routes||[])for(const level of route.levels||[])for(const step of level.steps||[])if(step.id===stepId){selected=step;ownerRoute=route;}
+    if(!selected||selected.done){await bot('answerCallbackQuery',{callback_query_id:q.id,text:selected?'Шаг уже закрыт':'Чекпоинт не найден'});}
+    else{
+     const day=new Date().toISOString().slice(0,10);
+     selected.done=true;selected.date=day;ownerRoute.days=[...new Set([...(ownerRoute.days||[]),day])];
+     const updated=await db('summit_profiles?telegram_id=eq.'+q.from.id+'&revision=eq.'+profile.revision,'PATCH',{state,revision:Number(profile.revision)+1,updated_at:new Date().toISOString()});
+     if(!updated?.length)await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Данные изменились. Открой приложение и повтори.'});
+     else{await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Чекпоинт закрыт'});await bot('sendMessage',{chat_id:q.message.chat.id,text:'✓ Чекпоинт «'+String(selected.name).slice(0,70)+'» закрыт. Высота зафиксирована.'});}
+    }
+   }catch{await bot('answerCallbackQuery',{callback_query_id:q.id,text:'Не удалось закрыть шаг. Открой приложение.',show_alert:true});}
   }else await bot('answerCallbackQuery',{callback_query_id:q.id});
   return res.status(200).json({ok:true});
  }
