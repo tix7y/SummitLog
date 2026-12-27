@@ -15,6 +15,15 @@ const terrainHeight = (x,z) => {
   const valley=Math.exp(-((x+2)**2+(z-20)**2)/90)*-7;
   return broad+ridge+peak+valley;
 };
+function makeRockTexture() {
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+  const ctx=canvas.getContext('2d'),image=ctx.createImageData(512,512);
+  for(let i=0;i<image.data.length;i+=4){const v=92+Math.random()*92;image.data[i]=v;image.data[i+1]=v;image.data[i+2]=v;image.data[i+3]=255;}
+  ctx.putImageData(image,0,0);
+  for(let i=0;i<1800;i++){ctx.globalAlpha=Math.random()*.16;ctx.fillStyle=Math.random()>.5?'#e8edf0':'#111820';ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*5,1+Math.random()*2);}
+  ctx.globalAlpha=1;
+  const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(5,5);texture.colorSpace=THREE.NoColorSpace;return texture;
+}
 function makeTerrain(segments) {
   const geometry=new THREE.PlaneGeometry(100,110,segments,segments);
   geometry.rotateX(-Math.PI/2);
@@ -83,7 +92,8 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
     camera=new THREE.PerspectiveCamera(48,1,.1,180);camera.position.set(0,7,43);
     scene.add(new THREE.HemisphereLight('#b6c8d9','#10151c',1.05));
     const key=new THREE.DirectionalLight('#c8d9e8',1.1);key.position.set(-18,28,18);scene.add(key);
-    const terrain=new THREE.Mesh(makeTerrain(quality==='full'?120:72),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:.08}));
+    const rockTexture=makeRockTexture();
+    const terrain=new THREE.Mesh(makeTerrain(quality==='full'?120:72),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,roughnessMap:rockTexture,bumpMap:rockTexture,bumpScale:.12,metalness:.08}));
     terrain.position.y=-1;scene.add(terrain);
     const trail=createTrail(), trailPts=trail.getPoints(160);
     const trailGeo=new THREE.BufferGeometry().setFromPoints(trailPts);
@@ -157,7 +167,7 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
       disposed=true;cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',onVisibility);
       renderer.domElement.removeEventListener('webglcontextlost',onContextLost);
       resizeObserver?.disconnect();
-      scene.traverse(o=>{o.geometry?.dispose?.();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});}});
+      scene.traverse(o=>{o.geometry?.dispose?.();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{for(const value of Object.values(m)){if(value?.isTexture)value.dispose();}m.dispose();});}});
       renderer.dispose();renderer.forceContextLoss();container.__summitPeakShare=null;
     };
   }catch{fallback();return ()=>{};}
