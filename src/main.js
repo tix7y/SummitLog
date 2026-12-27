@@ -4,7 +4,7 @@ import { setupTelegram } from './core/telegram.js';
 import { mountWave } from './core/wave.js';
 import { renderProgressCard, exportPng } from './core/export.js';
 import { checkpointFeedback, timerFeedback, tabFeedback, routeCompleteFeedback } from './core/feedback.js';
-import { mountPeakScene, exportPeakPoster } from './core/peak.js';
+import { mountPeakScene } from './core/peak.js';
 
 const telegram = setupTelegram();
 const tg = telegram.tg;
@@ -111,7 +111,7 @@ function render() {
         checkpoints: allSteps(active).map(step => ({ id: step.id, completed: !!step.done })),
         streak: data.streak,
         mode: timerData()?.running ? 'focus' : 'ambient',
-        quality: 'lite',
+        quality: 'full',
         routeName: active?.name || 'Мой маршрут'
       });
     }
@@ -350,6 +350,7 @@ function startFocus() {
   store.save();
   timerFeedback();
   updateTimerDisplay();
+  if (page === 'home') render();
   notify('Фокус-сессия началась');
 }
 function pauseFocus() {
