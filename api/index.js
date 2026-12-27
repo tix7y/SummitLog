@@ -22,7 +22,7 @@ export default async function handler(req,res){
  if(req.method!=='POST')return res.status(405).end();
  const b=req.body||{};
  try{
- if(b.action==='webhook'){
+ if(b.update_id!==undefined){
  if(!process.env.TELEGRAM_WEBHOOK_SECRET||!eq(req.headers['x-telegram-bot-api-secret-token'],process.env.TELEGRAM_WEBHOOK_SECRET))return res.status(403).end();
  if(b.pre_checkout_query){
  const q=b.pre_checkout_query;let o=null;
