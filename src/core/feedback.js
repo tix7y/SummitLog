@@ -40,8 +40,9 @@ export function timerFeedback() {
   tone(540, 0.09, 0.025, 'triangle');
 }
 export function tabFeedback() { vibration('soft'); }
-export function routeCompleteFeedback() {
+export function routeCompleteFeedback(playSound = true) {
   vibration('success');
+  if (!playSound) return;
   tone(392, 0.7, 0.045, 'sine');
   tone(523.25, 0.9, 0.035, 'sine', 0.12);
   tone(659.25, 1.1, 0.025, 'sine', 0.24);
