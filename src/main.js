@@ -104,6 +104,41 @@ function render() {
   updateTimerDisplay();
 }
 
+function trendMetric(label, current, previous, suffix = '', higherIsBetter = true) {
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || (current === 0 && previous === 0)) {
+    return { label, value: current || 0, suffix, direction: 'flat', delta: 'нет базы' };
+  }
+  const diff = current - previous;
+  const direction = diff === 0 ? 'flat' : ((diff > 0) === higherIsBetter ? 'up' : 'down');
+  const arrow = diff > 0 ? '↑' : diff < 0 ? '↓' : '→';
+  const delta = diff === 0 ? 'без изменений' : `${arrow} ${Math.abs(diff)}${suffix}`;
+  return { label, value: current, suffix, direction, delta };
+}
+function trendCard(data) {
+  const recentDays = data.heatmap.slice(-7).filter(day => day.active).length;
+  const previousDays = data.heatmap.slice(0, 7).filter(day => day.active).length;
+  const now = Date.now();
+  const since = now - 7 * 86400000;
+  const before = now - 14 * 86400000;
+  const recentFocus = (data.focusLogs || []).filter(log => new Date(log.at).getTime() >= since).reduce((sum, log) => sum + (Number(log.seconds) || 0), 0);
+  const previousFocus = (data.focusLogs || []).filter(log => { const at = new Date(log.at).getTime(); return at >= before && at < since; }).reduce((sum, log) => sum + (Number(log.seconds) || 0), 0);
+  const recentDone = (data.journal || []).filter(item => item.type === 'done' && new Date(item.at).getTime() >= since).length;
+  const previousDone = (data.journal || []).filter(item => { const at = new Date(item.at).getTime(); return item.type === 'done' && at >= before && at < since; }).length;
+  const metrics = [
+    trendMetric('АКТИВНЫЕ ДНИ', recentDays, previousDays, ' дн.'),
+    trendMetric('ФОКУС', Math.round(recentFocus / 60), Math.round(previousFocus / 60), ' мин.'),
+    trendMetric('ЧЕКПОИНТЫ', recentDone, previousDone, ' шт.')
+  ];
+  return `<section class="trend-card section-block">
+    <div class="section-heading"><div><div class="eyebrow">СРАВНЕНИЕ ЗА 7 ДНЕЙ</div><h2>Динамика маршрута</h2></div><span class="trend-period">7D / 7D</span></div>
+    <div class="trend-rows">${metrics.map(metric => `<div class="trend-row">
+      <div class="trend-label">${metric.label}</div>
+      <strong>${metric.value}<small>${metric.suffix}</small></strong>
+      <span class="trend-indicator ${metric.direction}"><i>${metric.direction === 'up' ? '↗' : metric.direction === 'down' ? '↘' : '→'}</i>${metric.delta}</span>
+    </div>`).join('')}</div>
+    <div class="trend-foot">Последние 7 дней относительно предыдущих 7</div>
+  </section>`;
+}
 function homeScreen(data) {
   const active = data.activeRoute;
   const focused = data.focusedStep;
@@ -127,6 +162,7 @@ function homeScreen(data) {
       <div class="metric"><span>СТРИК</span><strong>${data.streak}<small>дн.</small></strong><small>текущая серия</small></div>
       <div class="metric"><span>ДО ВЫСОТЫ</span><strong>${data.remainingToHeight}</strong><small>чекпоинтов</small></div>
     </div>
+    ${trendCard(data)}
     <section class="section-block">
       <div class="section-heading"><div><div class="eyebrow">14 ДНЕЙ</div><h2>Ритм активности</h2></div><span class="muted-label">ТЕПЛОКАРТА</span></div>
       <div class="heatmap">${data.heatmap.map(day => `<div class="heat-cell ${day.active ? 'on' : ''}" title="${day.day}"></div>`).join('')}</div>
