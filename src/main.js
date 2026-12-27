@@ -266,6 +266,7 @@ function packsScreen() {
   return `
     <div class="eyebrow">ДОПОЛНИТЕЛЬНЫЕ ВОЗМОЖНОСТИ</div><h1 class="page-title">Паки<span class="title-count">✳</span></h1>
     <p class="subtle">Наборы оформления, шаблонов и аналитики SummitLog.</p>
+    ${store.state.theme === "dark" ? btn("Вернуть светлую тему","toggle-theme","","quiet-button") : ""}
     ${pack('01','MONO','Монохромный пак','Чистые карточки прогресса и спокойная аналитика.',50,'mono_pack','<div class="mini-card"></div><div class="mini-chart"><i></i><i></i><i></i><i></i></div>')}
     ${pack('02','GRID','Пак шаблонов маршрутов','Готовые структуры: спорт, учёба, финансы и запуск проекта.','', 'grid_pack','<div class="mini-grid"><i></i><i></i><i></i><i></i></div>',true)}
     ${pack('03','GRAPH','Расширенная аналитика','Графики прогресса и экспорт истории в PNG / CSV.','', 'graph_pack','<div class="mini-chart"><i></i><i></i><i></i><i></i><i></i></div>',true)}
@@ -536,6 +537,7 @@ app.addEventListener('click', async event => {
     return notify('Маршрут удалён');
   }
   if (action === 'pack-info') { showModal('<div class="eyebrow">ПАК</div><h2>Дополнительные возможности</h2><p class="subtle">Этот набор пока доступен для ознакомления.</p>'); return; }
+  if (action === 'toggle-theme') { store.state.theme='light'; store.save(); render(); return; }
   if (action === 'activate-pack') { store.state.unlockedPacks ||= ['mono']; if(!store.state.unlockedPacks.includes(id)) store.state.unlockedPacks.push(id); if(id==='dark_pack') store.state.theme='dark'; store.save(); render(); notify(id==='dark_pack'?'Ночная тема включена':'Пак активирован'); return; }
   if (action === 'buy') {
     if (!store.cloudReady || !tg?.openInvoice) return notify('Открой приложение через Telegram для покупки');
