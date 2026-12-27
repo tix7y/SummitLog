@@ -164,6 +164,8 @@ export function mountPeakScene(container,{progress=0,checkpoints=[],streak=0,mod
       for(let i=0;i<flagPositions.count;i++){const x=flagBase[i*3];flagPositions.setZ(i,flagBase[i*3+2]+Math.sin(t*2.1+x*2.4)*.12*(x+1.2)/2.3);}
       flagPositions.needsUpdate=true;flagGeometry.computeVertexNormals();
       scene.fog.density=.024-p*.013;
+      sunrise.material.opacity=smooth(.78,.98,p)*.13;
+      scene.background.lerpColors(new THREE.Color('#080b12'),new THREE.Color('#20202a'),smooth(.4,1,p));
       renderer.render(scene,camera);
       raf=requestAnimationFrame(animate);
     };
