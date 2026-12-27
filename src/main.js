@@ -82,7 +82,7 @@ function render() {
 
   app.innerHTML = `
     <header class="topbar">
-      <img class="brand-mark" src="/logo.svg?v=20261227-classic" alt="SummitLog — компас и горы"><div class="brand-name">SummitLog</div>
+      <img class="brand-mark" src="/logo.svg?v=20261227-compass-2" alt="SummitLog — компас и горы"><div class="brand-name">SummitLog</div>
       <div class="sync-state" title="${store.cloudReady ? 'Облако подключено' : 'Локальное сохранение'}"><i></i>${store.cloudReady ? 'SYNC' : 'LOCAL'}</div>
     </header>
     <main class="screen" key="${page}">${content}</main>
@@ -122,8 +122,9 @@ function trendCard(data) {
   const before = now - 14 * 86400000;
   const recentFocus = (data.focusLogs || []).filter(log => new Date(log.at).getTime() >= since).reduce((sum, log) => sum + (Number(log.seconds) || 0), 0);
   const previousFocus = (data.focusLogs || []).filter(log => { const at = new Date(log.at).getTime(); return at >= before && at < since; }).reduce((sum, log) => sum + (Number(log.seconds) || 0), 0);
-  const recentDone = (data.journal || []).filter(item => item.type === 'done' && new Date(item.at).getTime() >= since).length;
-  const previousDone = (data.journal || []).filter(item => { const at = new Date(item.at).getTime(); return item.type === 'done' && at >= before && at < since; }).length;
+  const datedCompletions = (data.completed || []).map(({ step }) => new Date(step.date || '').getTime()).filter(Number.isFinite);
+  const recentDone = datedCompletions.filter(at => at >= since).length;
+  const previousDone = datedCompletions.filter(at => at >= before && at < since).length;
   const metrics = [
     trendMetric('АКТИВНЫЕ ДНИ', recentDays, previousDays, ' дн.'),
     trendMetric('ФОКУС', Math.round(recentFocus / 60), Math.round(previousFocus / 60), ' мин.'),
