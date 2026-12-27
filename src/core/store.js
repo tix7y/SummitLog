@@ -3,7 +3,7 @@ const STORAGE_KEY = 'summitlog-v1';
 export function createStore(tg) {
   const userId = tg?.initDataUnsafe?.user?.id;
   const key = STORAGE_KEY + (userId ? '-' + userId : '');
-  const empty = () => ({ routes: [], focus: null, focusLogs: [], journal: [] });
+  const empty = () => ({ routes: [], focus: null, focusLogs: [], journal: [], focusTimer: null });
   let state;
   try {
     state = { ...empty(), ...(JSON.parse(localStorage.getItem(key) || 'null') || {}) };
@@ -149,7 +149,9 @@ export function selectDashboard(state) {
     date.setDate(date.getDate() - (13 - index));
     const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
     const activity = routes.some(route => (route.days || []).includes(day));
-    return { day, active: activity };
+    const checkpointCount = routes.reduce((sum, route) => sum + allSteps(route).filter(step => step.done && step.date === day).length, 0);
+    const focusSeconds = focusLogs.filter(log => String(log.at || '').slice(0, 10) === day).reduce((sum, log) => sum + (Number(log.seconds) || 0), 0);
+    return { day, active: activity || checkpointCount > 0 || focusSeconds > 0, checkpointCount, focusMinutes: Math.round(focusSeconds / 60) };
   });
   const focusedStep = steps.find(item => item.step.id === state.focus) || null;
   const nextLevel = activeRoute?.levels?.find(level => (level.steps || []).some(step => !step.done));
