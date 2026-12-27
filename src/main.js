@@ -189,11 +189,11 @@ function homeScreen(data) {
       </div>
     </section>
     <section class="section-block hud-block">
-      <div class="section-heading"><div><div class="eyebrow">ГЛУБОКИЙ ФОКУС</div><h2>Таймер фокуса</h2></div><span class="hud-status">${timer?.running ? 'В ФОКУСЕ' : timer ? 'ПАУЗА' : 'ГОТОВ'}</span></div>
+      <div class="section-heading"><div><div class="eyebrow">ГЛУБОКИЙ ФОКУС</div><h2>Таймер фокуса</h2></div><span class="hud-status" id="hud-status">${timer?.running ? 'В ФОКУСЕ' : timer && timer.remainingMs < timer.durationMs ? 'ПАУЗА' : 'ГОТОВ'}</span></div>
       <div class="hud">
-        <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select"><option value="">Без привязки</option>${store.state.routes.flatMap(r => r.levels.map(level => '<option value="'+(level.steps[0]?.id || '')+'" '+(timer?.stepId === level.steps[0]?.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+'</option>')).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div><div class="timer-progress"><i style="width:${timer ? Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100)) : 0}%"></i></div>
+        <label class="focus-route-chip">МАРШРУТ / ВЫСОТА<select id="focus-route-select" value="${esc(timer?.stepId || store.state.focus || '')}"><option value="">Без привязки</option>${store.state.routes.filter(r=>!r.archived).flatMap(r => r.levels.map(level => level.steps.map(step => '<option value="'+step.id+'" '+((timer?.stepId || store.state.focus) === step.id ? 'selected' : '')+'>'+esc(r.name)+' · '+esc(level.name)+' · '+esc(step.name)+'</option>').join(''))).join('')}</select></label><div class="timer-face" id="timer-face">${fmtClock(timer ? timerRemaining(timer) : preset * 60000)}</div><div class="timer-progress"><i style="width:${timer ? Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100)) : 0}%"></i></div>
         <div class="timer-presets">${[15,25,50].map(value => btn(value + ' мин','preset',value,preset === value && !timer?.running ? 'selected' : '')).join('')}</div>
-        <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer && timerRemaining(timer) < timer.durationMs ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer ? btn('Сброс','timer-reset','','quiet-button') : ''}${btn('Звук '+(timer?.sound === false ? 'выкл' : 'вкл'),'timer-sound','','quiet-button')}</div>
+        <div class="hud-actions">${timer?.running ? btn('Пауза','timer-pause','','primary-button') : btn(timer && timerRemaining(timer) < timer.durationMs ? 'Продолжить' : 'Начать фокус','timer-start','','primary-button')}${timer && timer.remainingMs < timer.durationMs || timer?.running ? btn('Сброс','timer-reset','','quiet-button') : ''}${btn('Звук '+(timer?.sound === false ? 'выкл' : 'вкл'),'timer-sound','','quiet-button')}</div>
         <p class="hud-note">${timer?.running ? 'Сессия идёт. Время автоматически попадёт в журнал.' : 'Длительность автоматически сохранится в журнал.'}</p>
       </div>
     </section>
@@ -222,7 +222,7 @@ function routesScreen() {
   const completedRoutes = routes.filter(item => item.archived || (allSteps(item).length && allSteps(item).every(step => step.done)));
   const shown = routeFilter === 'active' ? activeRoutes : completedRoutes;
   return `
-    <div class="eyebrow">ТВОИ НАПРАВЛЕНИЯ</div><h1 class="page-title">Маршруты<span class="title-count">${String(routes.length).padStart(2,'0')}</span></h1>
+    <div class="eyebrow">ТВОИ НАПРАВЛЕНИЯ</div><h1 class="page-title">Маршруты<span class="title-count">${String(shown.length).padStart(2,'0')}</span></h1>
     <div class="route-filters">${btn('Активные','route-filter','active',routeFilter==='active'?'selected':'')}${btn('Завершённые','route-filter','done',routeFilter==='done'?'selected':'')}</div>
     ${shown.length ? shown.map(item => {
       const next = allSteps(item).find(step=>!step.done);
@@ -255,7 +255,7 @@ function routeScreen(item) {
       const count = level.steps.filter(step => step.done).length;
       const ratio = level.steps.length ? count / level.steps.length * 100 : 0;
       return `<section class="height-card"><div class="height-head"><div><span class="eyebrow">ВЫСОТА 0${index+1}</span><h2>${esc(level.name)}</h2></div><span class="height-percent">${Math.round(ratio)}%</span>${btn("Изменить","edit-level",index,"quiet-button")}</div><div class="route-line"><i style="width:${ratio}%"></i></div>
-        ${level.steps.map(step => `<div class="checkpoint ${step.done ? 'completed' : ''}"><button class="check-button" data-act="done" data-id="${step.id}" aria-label="${step.done ? 'Отменить выполнение' : 'Завершить чекпоинт'}">${step.done ? '✓' : ''}</button><div class="checkpoint-copy"><strong>${esc(step.name)}</strong><small>${esc(step.difficulty || 'Средняя')}${step.done && step.date ? ' · ' + step.date : ''}</small></div>${!step.done ? btn('Фокус','focus-step',step.id,'checkpoint-focus') : '<span class="done-label">DONE</span>'}</div>`).join('')}
+        ${level.steps.map(step => `<div class="checkpoint ${step.done ? 'completed' : ''}"><button class="check-button" data-act="done" data-id="${step.id}" aria-label="${step.done ? 'Отменить выполнение' : 'Завершить чекпоинт'}">${step.done ? '✓' : ''}</button><div class="checkpoint-copy"><strong>${esc(step.name)}</strong><small>${esc(step.difficulty || 'Средняя')}${step.done && step.date ? ' · ' + step.date : ''}</small></div>${!step.done ? btn('Фокус','focus-step',step.id,'checkpoint-focus') : '<span class="done-label">ГОТОВО</span>'}</div>`).join('')}
         ${btn('+ Добавить чекпоинт','add-step',index,'add-checkpoint')}
       </section>`;
     }).join('')}
@@ -375,6 +375,11 @@ function updateTimerDisplay() {
   const timer = timerData();
   if (node) node.textContent = fmtClock(timer ? timerRemaining(timer) : preset * 60000);
   const bar=document.querySelector('.timer-progress i'); if(bar && timer) bar.style.width=Math.max(0,Math.min(100,(1-timerRemaining(timer)/timer.durationMs)*100))+'%';
+  const status=document.querySelector('#hud-status');
+  if(status) status.textContent=timer?.running?'В ФОКУСЕ':timer && timerRemaining(timer)<timer.durationMs?'ПАУЗА':'ГОТОВ';
+  const actions=document.querySelector('.hud-actions');
+  if(actions) actions.innerHTML=(timer?.running?btn('Пауза','timer-pause','','primary-button'):btn(timer && timerRemaining(timer)<timer.durationMs?'Продолжить':'Начать фокус','timer-start','','primary-button'))+(timer && (timer.running || timerRemaining(timer)<timer.durationMs)?btn('Сброс','timer-reset','','quiet-button'):'')+btn('Звук '+(timer?.sound===false?'выкл':'вкл'),'timer-sound','','quiet-button');
+  const select=document.querySelector('#focus-route-select'); if(select && timer?.stepId && select.value!==timer.stepId) select.value=timer.stepId;
 }
 function timerTick() {
   const timer = timerData();
@@ -431,11 +436,11 @@ function focusSelect() {
 app.addEventListener('change', event => {
   if (event.target.id === 'focus-route-select') {
     const stepId = event.target.value || null;
-    if (stepId) store.state.focus = stepId;
+    store.state.focus = stepId;
     const timer = timerData();
     if (timer) timer.stepId = stepId;
     store.save();
-    render();
+    updateTimerDisplay();
   }
 });
 
@@ -499,7 +504,7 @@ app.addEventListener('click', async event => {
     <p class="subtle">${store.cloudReady ? 'Маршруты синхронизируются с защищённым профилем Telegram.' : 'Данные пока хранятся на этом устройстве. Сохрани резервную копию перед очисткой кэша или переносом на другое устройство.'}</p>
     <div class="backup-actions">
       ${btn('Экспортировать JSON','export-json','','primary-button full')}
-      <label class="backup-import">Импортировать JSON<input id="backup-file" type="file" accept="application/json,.json"></label>
+      <label class="backup-import"><span>Импортировать JSON</span><input id="backup-file" type="file" accept="application/json,.json"></label>
     </div>
   `);
   if (action === 'export-json') {
@@ -515,7 +520,7 @@ app.addEventListener('click', async event => {
   if (action === 'open-route') return setPage('route', id);
   if (action === 'route-filter') { routeFilter=id; render(); return; }
   if (action === 'quick-done') return toggleStep(id);
-  if (action === 'archive-route') { const item=routeById(id); if(item){item.archived=!item.archived;store.save();render();notify(item.archived?'Маршрут перемещён в архив':'Маршрут восстановлен');} return; }
+  if (action === 'archive-route') { const item=routeById(id); if(item){item.archived=!item.archived; if(item.archived && store.state.focus && allSteps(item).some(step=>step.id===store.state.focus)) store.state.focus=null; if(item.archived && timerData()?.stepId && allSteps(item).some(step=>step.id===timerData().stepId)){const t=timerData();t.stepId=null;} store.save();render();notify(item.archived?'Маршрут перемещён в архив':'Маршрут восстановлен');} return; }
   if (action === 'template') {
     const [name, levels] = templates[Number(id)];
     document.querySelector('[name="name"]').value = name;
@@ -548,8 +553,8 @@ app.addEventListener('click', async event => {
   if (action === 'timer-start') return startFocus();
   if (action === 'timer-pause') return pauseFocus();
   if (action === 'timer-finish') return finishFocus(false);
-  if (action === 'timer-reset') { const t=timerData(); if(t){t.running=false;t.remainingMs=t.durationMs;delete t.startedAt;store.save();render();} return; }
-  if (action === 'timer-sound') { const t=timerData()||{durationMs:preset*60000,remainingMs:preset*60000,running:false,stepId:store.state.focus};t.sound=t.sound===false?true:false;store.state.focusTimer=t;store.save();render();return; }
+  if (action === 'timer-reset') { const t=timerData(); if(t){t.running=false;t.remainingMs=t.durationMs;delete t.targetEndTime;delete t.startedAt;store.save();updateTimerDisplay();} return; }
+  if (action === 'timer-sound') { const t=timerData()||{durationMs:preset*60000,remainingMs:preset*60000,running:false,stepId:store.state.focus};t.sound=t.sound===false?true:false;store.state.focusTimer=t;store.save();updateTimerDisplay();return; }
   if (action === 'heat-day') { selectedHeatDay=id; render(); return; }
   if (action === 'edit-level') { const level=route()?.levels[Number(id)]; if(level) showModal(`<div class="eyebrow">ИЗМЕНИТЬ ВЫСОТУ</div><h2>Название высоты</h2><form id="level-form"><input type="hidden" name="level" value="${Number(id)}"><label>Название<input name="name" maxlength="60" required value="${esc(level.name)}"></label><button class="primary-button full">Сохранить</button></form>`); return; }
   if (action === 'add-step') {
