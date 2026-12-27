@@ -135,7 +135,7 @@ export function streakFor(route) {
   return count;
 }
 export function selectDashboard(state) {
-  const routes = state.routes || [];
+  const routes = (state.routes || []).filter(route => !route.archived);
   const activeRoute = routes.find(route => allSteps(route).some(step => step.id === state.focus)) || routes[0] || null;
   const steps = routes.flatMap(route => allSteps(route).map(step => ({ route, step })));
   const completed = steps.filter(item => item.step.done);
